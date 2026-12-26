@@ -177,7 +177,7 @@ export function PoolTable({ rows, kind }: { rows: PoolRow[]; kind: "up" | "down"
             <Th label="连板" />
             {kind === "up" && <Th label="封单额" />}
             <Th label="换手率" />
-            <Th label="所属行业" />
+            <Th label="题材 / 原因" align="left" />
           </tr>
         </thead>
         <tbody>
@@ -191,8 +191,8 @@ export function PoolTable({ rows, kind }: { rows: PoolRow[]; kind: "up" | "down"
                 <Badge tone={kind === "up" ? "up" : kind === "down" ? "down" : "gold"}>{r.continueText}</Badge>
               </td>
               {kind === "up" && <td className={cn(cellCls, "tnum text-mute")}>{fmtMoney(r.sealMoney)}</td>}
-              <td className={cn(cellCls, "tnum text-mute")}>{fmtPct(r.turnover)}</td>
-              <td className={cn(cellCls, "text-mute")}>{r.industry || "--"}</td>
+              <td className={cn(cellCls, "tnum text-mute")}>{r.turnover ? fmtPct(r.turnover) : "--"}</td>
+              <td className={cn(cellCls, "max-w-[260px] truncate text-left text-mute")} title={r.industry || ""}>{r.industry || "--"}</td>
             </tr>
           ))}
         </tbody>

@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { Database, Search, Copy, Check, ChevronRight, Server, ShieldCheck, KeyRound, Zap, Info } from "lucide-react";
+import { Database, Search, Copy, Check, ChevronRight, Server, ShieldCheck, KeyRound, Zap, Info, Sparkles } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { Card, PageHeader, SectionHeader, Badge } from "@/components/ui";
 import { ENDPOINTS, DOMAINS, type EndpointInfo } from "@/lib/endpoints";
@@ -18,7 +18,10 @@ function EndpointRow({ ep, selected, onSelect }: { ep: EndpointInfo; selected: b
     >
       <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full transition-colors", selected ? "bg-accent" : "bg-line-strong group-hover:bg-accent/50")} />
       <div className="min-w-0 flex-1">
-        <div className="truncate text-[13px] text-white/85 group-hover:text-accent">{ep.title}</div>
+        <div className="flex items-center gap-1.5">
+          <span className="truncate text-[13px] text-white/85 group-hover:text-accent">{ep.title}</span>
+          {ep.restricted && <span className="shrink-0 rounded bg-gold/10 px-1 py-px text-[9px] text-gold">AI专用</span>}
+        </div>
         <div className="tnum mt-0.5 truncate font-mono text-[10.5px] text-faint">GET {ep.path}</div>
       </div>
       <ChevronRight size={14} className={cn("shrink-0 transition-transform", selected ? "rotate-90 text-accent" : "text-faint")} />
@@ -26,14 +29,45 @@ function EndpointRow({ ep, selected, onSelect }: { ep: EndpointInfo; selected: b
   );
 }
 
+/** 解析查询串：按第一个 = 切分并逐项 decodeURIComponent，兼容 URL 编码 JSON 与值内等号 */
+function parseParamString(input: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  let s = input.trim();
+  if (!s) return out;
+  if (s.startsWith("http")) {
+    const qi = s.indexOf("?");
+    s = qi >= 0 ? s.slice(qi + 1) : "";
+  } else if (s.startsWith("?")) {
+    s = s.slice(1);
+  }
+  for (const part of s.split("&")) {
+    if (!part) continue;
+    const eq = part.indexOf("=");
+    const rawK = eq >= 0 ? part.slice(0, eq) : part;
+    const rawV = eq >= 0 ? part.slice(eq + 1) : "";
+    try {
+      out[decodeURIComponent(rawK)] = decodeURIComponent(rawV);
+    } catch {
+      out[rawK] = rawV;
+    }
+  }
+  return out;
+}
+
 export default function ApiPage() {
   const [domain, setDomain] = React.useState<string>("all");
   const [q, setQ] = React.useState("");
   const [selected, setSelected] = React.useState<EndpointInfo>(ENDPOINTS[0]);
-  const [params, setParams] = React.useState("");
+  const [params, setParams] = React.useState(ENDPOINTS[0]?.exampleQuery ?? "");
   const [result, setResult] = React.useState<{ ok: boolean; status: number; message: string | null; body: string; ms: number } | null>(null);
   const [loading, setLoading] = React.useState(false);
   const [copied, setCopied] = React.useState(false);
+
+  const selectEp = (ep: EndpointInfo) => {
+    setSelected(ep);
+    setParams(ep.exampleQuery ?? "");
+    setResult(null);
+  };
 
   const needle = q.trim().toLowerCase();
   const filtered = ENDPOINTS.filter((e) => {
@@ -50,19 +84,11 @@ export default function ApiPage() {
     return Array.from(m.entries());
   }, [filtered]);
 
-  const url = `/proxy${selected.path}`;
-
   const run = async () => {
     setLoading(true);
     const started = Date.now();
     try {
-      let paramsObj: Record<string, string> = {};
-      if (params.trim()) {
-        for (const part of params.trim().split(/[&;]/)) {
-          const [k, v] = part.split("=").map((s) => s.trim());
-          if (k) paramsObj[k] = v ?? "";
-        }
-      }
+      const paramsObj = parseParamString(params);
       const res = await proxyGet(selected.path, paramsObj);
       setResult({ ok: res.ok, status: res.status, message: res.message, body: JSON.stringify(res.raw, null, 2), ms: Date.now() - started });
     } catch (e) {
@@ -74,7 +100,7 @@ export default function ApiPage() {
 
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(`curl -H "X-api-key: $KEY" "${url}"`);
+      await navigator.clipboard.writeText(`curl -H "X-api-key: $FINANCE_API_KEY" "${window.location.origin}/proxy${selected.path}${params.trim() ? `?${params.trim()}` : ""}"`);
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
     } catch {
@@ -82,12 +108,15 @@ export default function ApiPage() {
     }
   };
 
+  const totalCount = DOMAINS.reduce((sum, d) => sum + d.count, 0);
+  const restrictedCount = ENDPOINTS.filter((e) => e.restricted).length;
+
   return (
     <div className="animate-fade-up space-y-5">
       <PageHeader
         breadcrumb={[{ label: "API 浏览器" }]}
-        title="同花顺 API 浏览器"
-        subtitle="126 个 REST 端点，全部可由本地代理直连 · 认证由服务端注入，密钥不出服务端"
+        title="API 浏览器"
+        subtitle={`${totalCount} 个 REST 端点（已对照官方清单 100% 覆盖），选中自动填入示例参数 · 认证由服务端代理注入`}
         extra={<Badge tone="down" className="gap-1.5"><ShieldCheck size={12} /> 服务端代理</Badge>}
       />
 
@@ -137,10 +166,11 @@ export default function ApiPage() {
                   <span className="tnum text-[10px] text-faint">{items.length}</span>
                 </div>
                 {items.map((ep) => (
-                  <EndpointRow key={ep.path} ep={ep} selected={selected?.path === ep.path} onSelect={() => setSelected(ep)} />
+                  <EndpointRow key={ep.path} ep={ep} selected={selected?.path === ep.path} onSelect={() => selectEp(ep)} />
                 ))}
               </div>
             ))}
+            {!filtered.length && <div className="py-10 text-center text-[12px] text-faint">未找到匹配端点</div>}
           </div>
         </Card>
 
@@ -151,39 +181,61 @@ export default function ApiPage() {
               title={selected.title}
               subtitle={DOMAINS.find((d) => d.key === selected.domain)?.description}
               icon={Database}
-              extra={<span className="tnum text-[10px] text-faint">{selected.page}</span>}
+              extra={
+                <div className="flex items-center gap-2">
+                  {selected.restricted && <Badge tone="gold">AI 客户端专用</Badge>}
+                  <span className="tnum text-[10px] text-faint">{selected.page}</span>
+                </div>
+              }
             />
             <div className="rounded-xl border border-line bg-ink-950/70 p-3">
               <div className="flex items-center justify-between gap-2">
-                <span className="flex items-center gap-2 font-mono text-[11.5px] text-accent">
-                  <Badge tone="down" className="text-[9px]">GET</Badge>
-                  {selected.path}
+                <span className="flex min-w-0 items-center gap-2 font-mono text-[11.5px] text-accent">
+                  <Badge tone="down" className="shrink-0 text-[9px]">GET</Badge>
+                  <span className="truncate">{selected.path}</span>
                 </span>
-                <button onClick={copy} className="flex items-center gap-1 rounded-md border border-line px-2 py-1 text-[10.5px] text-mute transition-colors hover:border-accent/40 hover:text-accent">
-                  {copied ? <Check size={11} /> : <Copy size={11} />} {copied ? "已复制" : "复制"}
+                <button onClick={copy} className="flex shrink-0 items-center gap-1 rounded-md border border-line px-2 py-1 text-[10.5px] text-mute transition-colors hover:border-accent/40 hover:text-accent">
+                  {copied ? <Check size={11} /> : <Copy size={11} />} {copied ? "已复制" : "复制 cURL"}
                 </button>
               </div>
             </div>
+            {selected.restricted && (
+              <div className="mt-3 rounded-xl border border-gold/20 bg-gold/5 px-3.5 py-2.5 text-[11.5px] leading-relaxed text-gold">
+                该端点标注为「上游 AI 客户端专用数据」。当前 API Key 直接调用预计返回 <code className="font-mono">code: 2004</code>，属上游权限范围限制，并非参数或程序错误。
+              </div>
+            )}
             <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-[1fr_auto]">
               <input
                 value={params}
                 onChange={(e) => setParams(e.target.value)}
+                onKeyDown={(e) => { if (e.key === "Enter" && !loading) run(); }}
                 placeholder="查询参数，如 thscodes=600519.SH,300750.SZ"
                 className="rounded-xl border border-line bg-ink-900/70 px-3.5 py-2.5 font-mono text-[12px] text-white placeholder:text-faint focus:border-accent/40 focus:outline-none"
               />
-              <button
-                onClick={run}
-                disabled={loading}
-                className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-accent to-accent-2 px-5 py-2.5 text-[13px] font-semibold text-ink-950 transition-all hover:shadow-glow disabled:opacity-50"
-              >
-                <Zap size={14} /> {loading ? "请求中…" : "发送请求"}
-              </button>
+              <div className="flex gap-2">
+                {selected.exampleQuery && (
+                  <button
+                    onClick={() => setParams(selected.exampleQuery ?? "")}
+                    title="重新填入官方示例参数"
+                    className="flex items-center gap-1.5 rounded-xl border border-line px-3.5 py-2.5 text-[12px] text-mute transition-colors hover:border-accent/40 hover:text-accent"
+                  >
+                    <Sparkles size={13} /> 示例
+                  </button>
+                )}
+                <button
+                  onClick={run}
+                  disabled={loading}
+                  className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-accent to-accent-2 px-5 py-2.5 text-[13px] font-semibold text-ink-950 transition-all hover:shadow-glow disabled:opacity-50"
+                >
+                  <Zap size={14} /> {loading ? "努力加载中...." : "发送请求"}
+                </button>
+              </div>
             </div>
-            <p className="mt-2 text-[10.5px] text-faint">直接走本地服务端代理，认证由服务端注入；请勿在 URL 中写入真实密钥。</p>
+            <p className="mt-2 text-[10.5px] text-faint">切换左侧端点会自动填入该接口的官方示例参数；URL 编码的 JSON 参数会自动解码后再由代理重新编码发送。</p>
           </Card>
 
           <Card className="overflow-hidden p-0">
-            <div className="flex items-center justify-between border-b border-line bg-ink-900/50 px-5 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-ink-900/50 px-5 py-3">
               <span className="text-[12px] font-semibold text-white/85">响应</span>
               {result && (
                 <span className={cn("tnum flex items-center gap-2 text-[11px]", result.ok ? "text-down" : "text-gold")}>
@@ -196,11 +248,11 @@ export default function ApiPage() {
             {!result ? (
               <div className="flex h-[180px] flex-col items-center justify-center gap-2 text-center">
                 <Server size={20} className="text-faint" />
-                <div className="text-[12px] text-mute">选择左侧端点并发送请求</div>
-                <div className="text-[10.5px] text-faint">默认使用服务端密钥（.env.local），也可在设置页注入</div>
+                <div className="text-[12px] text-mute">示例参数已就绪，点击「发送请求」或按回车直接调用</div>
+                <div className="text-[10.5px] text-faint">共 {totalCount} 个端点，其中 {restrictedCount} 个为 AI 客户端专用权限</div>
               </div>
             ) : (
-              <pre className="max-h-[420px] overflow-auto p-5 font-mono text-[11px] leading-relaxed text-accent/90">{result.body}</pre>
+              <pre className="max-h-[480px] overflow-auto p-5 font-mono text-[11px] leading-relaxed text-accent/90">{result.body}</pre>
             )}
           </Card>
 
@@ -217,11 +269,11 @@ export default function ApiPage() {
               </div>
               <div className="rounded-xl border border-line bg-white/[0.02] p-3">
                 <div className="text-faint">限流容错</div>
-                <div className="mt-1 text-white/85">按指数退避，每日受限时自动停止</div>
+                <div className="mt-1 text-white/85">触发 429 退避重试，避免并发突刺</div>
               </div>
               <div className="rounded-xl border border-line bg-white/[0.02] p-3">
-                <div className="text-faint">错误码</div>
-                <div className="tnum mt-1 text-white/85">2001 未认证 · 2003 密钥无效</div>
+                <div className="text-faint">常见错误码</div>
+                <div className="tnum mt-1 text-white/85">2001 未认证 · 2004 权限受限 · 4001 限流</div>
               </div>
             </div>
             <div className="mt-3 flex items-center gap-2 rounded-xl border border-gold/20 bg-gold/5 px-3.5 py-2.5 text-[11px] text-gold">

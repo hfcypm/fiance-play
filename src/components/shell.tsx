@@ -6,11 +6,12 @@ import { usePathname } from "next/navigation";
 import {
   Activity, BarChart3, BookOpen, Boxes, CandlestickChart, ChevronRight, CircleDollarSign,
   Database, Flame, Globe, KeyRound, LayoutDashboard, LineChart, Menu, Newspaper, PieChart,
-  Rocket, Search, Settings, Sparkles, Star, X, Zap, type LucideIcon,
+  Rocket, Search, Settings, Sparkles, Star, Sun, Moon, X, Zap, type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { useIndexQuotes, useTickerSearch } from "@/lib/queries";
 import { fmtPct, fmtPrice } from "@/lib/format";
+import { useTheme } from "@/hooks/useTheme";
 
 export function Logo({ compact = false }: { compact?: boolean }) {
   return (
@@ -22,9 +23,9 @@ export function Logo({ compact = false }: { compact?: boolean }) {
       {!compact && (
         <div className="min-w-0">
           <div className="truncate text-[13.5px] font-bold tracking-tight text-white">
-            同花顺 <span className="text-gradient">金融终端</span>
+            <span className="text-gradient">金融终端</span>
           </div>
-          <div className="text-[10px] tracking-wide text-faint">HiThink Finance Terminal</div>
+          <div className="text-[10px] tracking-wide text-faint">Finance Terminal</div>
         </div>
       )}
     </Link>
@@ -154,7 +155,7 @@ function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
           </div>
           <div className="mt-2.5 flex items-center gap-1.5 px-1 text-[10px] text-faint">
             <KeyRound size={10} />
-            <span className="truncate">数据源：同花顺金融数据服务</span>
+            <span className="truncate">数据源：金融数据服务</span>
           </div>
         </div>
       </aside>
@@ -190,6 +191,21 @@ export function GlobalSearch({ className }: { className?: string }) {
   const [open, setOpen] = React.useState(false);
   const [debounced, setDebounced] = React.useState("");
   const boxRef = React.useRef<HTMLDivElement | null>(null);
+  const inputRef = React.useRef<HTMLInputElement | null>(null);
+
+  React.useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        inputRef.current?.focus();
+        setOpen(true);
+      } else if (e.key === "Escape") {
+        setOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   React.useEffect(() => {
     const t = window.setTimeout(() => setDebounced(q.trim()), 220);
@@ -212,6 +228,7 @@ export function GlobalSearch({ className }: { className?: string }) {
       <div className="group flex items-center gap-2 rounded-xl border border-line bg-ink-900/70 px-3 py-2 transition-all focus-within:border-accent/40 focus-within:shadow-glow">
         <Search size={14} className="shrink-0 text-faint" />
         <input
+          ref={inputRef}
           value={q}
           onChange={(e) => { setQ(e.target.value); setOpen(true); }}
           onFocus={() => setOpen(true)}
@@ -232,6 +249,7 @@ export function GlobalSearch({ className }: { className?: string }) {
             <div className="px-4 py-6 text-center text-[12px] text-faint">未找到匹配标的</div>
           ) : (
             <div className="max-h-80 overflow-y-auto py-1">
+              {res.status === "error" && <div className="px-3.5 py-1.5 text-[11px] text-gold">{res.error}</div>}
               {results.map((r) => {
                 const href = assetPath(r);
                 return (
@@ -258,26 +276,32 @@ export function GlobalSearch({ className }: { className?: string }) {
 export function assetLabel(r: { thscode: string; asset_type: string }): string {
   const t = r.asset_type ?? "";
   const code = r.thscode.toUpperCase();
+  if (t.includes("option")) return "期权";
+  if (t.includes("futures")) return "期货";
   if (t.includes("fund") || code.endsWith(".OF")) return "基金";
-  if (code.endsWith(".TI")) return "指数";
+  if (t.includes("index") || code.endsWith(".TI")) return "指数";
   if (code.endsWith(".SH") || code.endsWith(".SZ") || code.endsWith(".BJ")) {
-    if (/^(000|399|899|9\d{2})/.test(code)) return "指数";
+    if (/^000\d{3}\.SH$/.test(code) || /^399\d{3}\.SZ$/.test(code) || /^899\d{3}\.BJ$/.test(code)) return "指数";
     return "股票";
   }
-  if (/(SHFE|DCE|CZC|INE|GFEX|CFFEX)/.test(code)) return "衍生品";
+  if (/\.(SHF|DCE|CFE|CZC|INE|GFEX)$/.test(code)) return t.includes("option") ? "期权" : "期货";
   return t || "标的";
 }
 
 export function assetPath(r: { thscode: string; asset_type: string }): string {
   const t = r.asset_type ?? "";
   const code = r.thscode.toUpperCase();
+  if (t.includes("option")) return `/options/${encodeURIComponent(r.thscode)}`;
+  if (t.includes("futures")) return `/futures/${encodeURIComponent(r.thscode)}`;
   if (t.includes("fund") || code.endsWith(".OF")) return `/fund/${encodeURIComponent(r.thscode)}`;
-  if (code.endsWith(".TI") || /^(000001|399001|399006|000688|000300|000905|899050|000016)\./.test(code)) return `/indices/${encodeURIComponent(r.thscode)}`;
+  if (t.includes("index") || code.endsWith(".TI") || /^000\d{3}\.SH$/.test(code) || /^399\d{3}\.SZ$/.test(code) || /^899\d{3}\.BJ$/.test(code)) return `/indices/${encodeURIComponent(r.thscode)}`;
+  if (/\.(SHF|DCE|CFE|CZC|INE|GFEX)$/.test(code)) return `/futures/${encodeURIComponent(r.thscode)}`;
   return `/stock/${encodeURIComponent(r.thscode)}`;
 }
 
 export function Topbar({ onMenu }: { onMenu: () => void }) {
   const now = useClock();
+  const { theme, toggle } = useTheme();
   const phase = now ? marketPhase(now) : { label: "--", tone: "flat" as const };
   const d = now ? new Date(now + 8 * 3600_000) : null;
   const toneCls = phase.tone === "up" ? "text-down" : phase.tone === "accent" ? "text-accent" : "text-mute";
@@ -298,6 +322,16 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
             {d ? `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}-${String(d.getUTCDate()).padStart(2, "0")} ${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}:${String(d.getUTCSeconds()).padStart(2, "0")}` : "--"}
           </span>
         </div>
+        <button
+          type="button"
+          onClick={toggle}
+          title={theme === "light" ? "切换到深色模式" : "切换到浅色模式"}
+          aria-label={theme === "light" ? "切换到深色模式" : "切换到浅色模式"}
+          data-theme-toggle
+          className="flex h-[34px] w-[34px] items-center justify-center rounded-xl border border-line bg-white/[0.02] text-mute transition-colors hover:border-accent/40 hover:text-accent"
+        >
+          {theme === "light" ? <Moon size={14} /> : <Sun size={14} />}
+        </button>
         <Link href="/api" className="hidden items-center gap-1.5 rounded-xl border border-line bg-white/[0.02] px-3 py-1.5 text-[12px] text-mute transition-colors hover:border-accent/40 hover:text-accent sm:flex">
           <Database size={13} />
           API

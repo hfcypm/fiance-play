@@ -130,15 +130,15 @@ export function CandleChart({
         {/* 网格 */}
         {ticks.map((t, i) => (
           <g key={i}>
-            <line x1={padL} x2={w - padR} y1={y(t)} y2={y(t)} stroke="rgba(148,163,184,0.08)" strokeWidth="1" />
-            <text x={w - padR + 8} y={y(t) + 3.5} fontSize="10" fill="#5c6b84" fontFamily="ui-monospace, Menlo, monospace">
+            <line x1={padL} x2={w - padR} y1={y(t)} y2={y(t)} stroke="var(--chart-grid)" strokeWidth="1" />
+            <text x={w - padR + 8} y={y(t) + 3.5} fontSize="10" fill="var(--chart-axis)" fontFamily="ui-monospace, Menlo, monospace">
               {fmtPrice(t)}
             </text>
           </g>
         ))}
         {/* 时间轴 */}
         {timeTicks.map((i, k) => (
-          <text key={k} x={x(i)} y={H - 7} fontSize="9.5" fill="#5c6b84" textAnchor="middle" fontFamily="ui-monospace, Menlo, monospace">
+          <text key={k} x={x(i)} y={H - 7} fontSize="9.5" fill="var(--chart-axis)" textAnchor="middle" fontFamily="ui-monospace, Menlo, monospace">
             {axisLabel(data[i].time, data.length > 120)}
           </text>
         ))}
@@ -170,9 +170,9 @@ export function CandleChart({
         {/* 十字光标 */}
         {hovered && hover != null && (
           <g pointerEvents="none">
-            <line x1={x(hover)} x2={x(hover)} y1={padT} y2={showVolume ? volTop + volH : padT + plotH} stroke="rgba(34,211,238,0.4)" strokeWidth="1" strokeDasharray="3 3" />
-            <line x1={padL} x2={w - padR} y1={y(hovered.close)} y2={y(hovered.close)} stroke="rgba(34,211,238,0.25)" strokeWidth="1" strokeDasharray="3 3" />
-            <circle cx={x(hover)} cy={y(hovered.close)} r="3.2" fill={hovered.close >= hovered.open ? UP : DOWN} stroke="#04060b" strokeWidth="1.5" />
+            <line x1={x(hover)} x2={x(hover)} y1={padT} y2={showVolume ? volTop + volH : padT + plotH} stroke="var(--color-accent)" strokeOpacity="0.4" strokeWidth="1" strokeDasharray="3 3" />
+            <line x1={padL} x2={w - padR} y1={y(hovered.close)} y2={y(hovered.close)} stroke="var(--color-accent)" strokeOpacity="0.25" strokeWidth="1" strokeDasharray="3 3" />
+            <circle cx={x(hover)} cy={y(hovered.close)} r="3.2" fill={hovered.close >= hovered.open ? UP : DOWN} stroke="var(--chart-point-ring)" strokeWidth="1.5" />
           </g>
         )}
       </svg>
@@ -303,8 +303,8 @@ export function LineChart({
         </defs>
         {ticks.map((v, i) => (
           <g key={i}>
-            <line x1={padL} x2={w - padR} y1={y(v)} y2={y(v)} stroke="rgba(148,163,184,0.08)" strokeWidth="1" />
-            <text x={w - padR + 6} y={y(v) + 3} fontSize="9" fill="#5c6b84" fontFamily="ui-monospace, Menlo, monospace">
+            <line x1={padL} x2={w - padR} y1={y(v)} y2={y(v)} stroke="var(--chart-grid)" strokeWidth="1" />
+            <text x={w - padR + 6} y={y(v) + 3} fontSize="9" fill="var(--chart-axis)" fontFamily="ui-monospace, Menlo, monospace">
               {yFmt(v)}
             </text>
           </g>
@@ -312,7 +312,7 @@ export function LineChart({
         {[0, 0.5, 1].map((p, i) => {
           const t = minT + p * tSpan;
           return (
-            <text key={i} x={x(t)} y={H - (showLegend ? 22 : 0) - 5} fontSize="9" fill="#5c6b84" textAnchor="middle" fontFamily="ui-monospace, Menlo, monospace">
+            <text key={i} x={x(t)} y={H - (showLegend ? 22 : 0) - 5} fontSize="9" fill="var(--chart-axis)" textAnchor="middle" fontFamily="ui-monospace, Menlo, monospace">
               {xFmt(t)}
             </text>
           );
@@ -325,11 +325,11 @@ export function LineChart({
         ))}
         {hover && (
           <g>
-            <line x1={hover.x} x2={hover.x} y1={padT} y2={H - (showLegend ? 22 : 0) - padB} stroke="rgba(34,211,238,0.35)" strokeWidth="1" />
+            <line x1={hover.x} x2={hover.x} y1={padT} y2={H - (showLegend ? 22 : 0) - padB} stroke="var(--color-accent)" strokeOpacity="0.35" strokeWidth="1" />
             {series.map((s, i) => {
               const d = s.data[hover.idx];
               if (!d) return null;
-              return <circle key={i} cx={x(d.time)} cy={y(d.value)} r="3" fill={s.color} stroke="#04060b" strokeWidth="1.5" />;
+              return <circle key={i} cx={x(d.time)} cy={y(d.value)} r="3" fill={s.color} stroke="var(--chart-point-ring)" strokeWidth="1.5" />;
             })}
           </g>
         )}
@@ -376,7 +376,7 @@ export function Donut({
   return (
     <div className="flex items-center gap-4">
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="shrink-0 -rotate-90">
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgba(148,163,184,0.08)" strokeWidth={thickness} />
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--chart-donut-track)" strokeWidth={thickness} />
         {items.map((it, i) => {
           const frac = Math.abs(it.value) / total;
           const dash = frac * c;
@@ -399,10 +399,10 @@ export function Donut({
           );
         })}
         <g className="rotate-90" style={{ transformOrigin: "center" }}>
-          <text x="50%" y="47%" textAnchor="middle" fontSize="17" fontWeight="600" fill="#fff" className="tnum">
+          <text x="50%" y="47%" textAnchor="middle" fontSize="17" fontWeight="600" fill="var(--chart-center)" className="tnum">
             {centerValue}
           </text>
-          <text x="50%" y="58%" textAnchor="middle" fontSize="9" fill="#8b9bb4">
+          <text x="50%" y="58%" textAnchor="middle" fontSize="9" fill="var(--chart-center-sub)">
             {centerLabel}
           </text>
         </g>

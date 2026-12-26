@@ -27,7 +27,7 @@ export default function WatchlistPage() {
       />
 
       {!ready ? (
-        <div className="py-20 text-center text-[12px] text-faint">加载中…</div>
+        <div className="py-20 text-center text-[12px] text-faint">努力加载中....</div>
       ) : rows.length === 0 ? (
         <Card className="flex h-[280px] flex-col items-center justify-center gap-3 p-8 text-center">
           <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-line bg-white/[0.02] text-gold"><Star size={22} /></div>

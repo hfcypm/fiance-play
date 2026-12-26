@@ -1,10 +1,10 @@
 "use client";
 
 import React from "react";
-import { ArrowDownRight, ArrowUpRight, Loader2, Minus, RefreshCw, WifiOff, type LucideIcon } from "lucide-react";
+import { AlertCircle, ArrowDownRight, ArrowUpRight, Loader2, Lock, Minus, RefreshCw, WifiOff, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { fmtAgo, fmtPct, trendOf, type Trend } from "@/lib/format";
-import type { LiveStatus } from "@/hooks/useLive";
+import type { LiveState, LiveStatus } from "@/hooks/useLive";
 
 export function Card({ className, children, hover = false }: { className?: string; children: React.ReactNode; hover?: boolean }) {
   return (
@@ -131,19 +131,19 @@ export function SourceBadge({
   return (
     <div className="flex items-center gap-2 text-[11px]">
       {status === "live" ? (
-        <Badge tone="down" className="gap-1.5">
+        <Badge tone="down" className="gap-1.5" title="真实接口返回">
           <span className="relative flex h-1.5 w-1.5">
             <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-down opacity-60" />
             <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-down" />
           </span>
-          实时 {updatedAt ? `· ${fmtAgo(updatedAt)}` : ""}
+          实时数据 {updatedAt ? `· ${fmtAgo(updatedAt)}` : ""}
         </Badge>
       ) : status === "error" ? (
         <Badge tone="gold" className="gap-1" title={error ?? undefined}>
-          <WifiOff size={11} /> 演示数据
+          <WifiOff size={11} /> 接口不可用
         </Badge>
       ) : (
-        <Badge tone="neutral">演示数据</Badge>
+        <Badge tone="neutral">努力加载中....</Badge>
       )}
       {onRefresh && (
         <button
@@ -155,6 +155,71 @@ export function SourceBadge({
           {loading ? <Loader2 size={12} className="animate-spin" /> : <RefreshCw size={12} />}
         </button>
       )}
+    </div>
+  );
+}
+
+
+/** 真实数据守卫：仅在真实接口成功返回当前参数数据时展示 children，其余状态展示明确的加载或原因说明，不用演示数据冒充。 */
+export function LiveGate<T>({
+  state,
+  children,
+  emptyCheck,
+  emptyTitle = "当前条件下暂无记录",
+  emptyHint,
+  height = 160,
+}: {
+  state: LiveState<T>;
+  children: (data: T) => React.ReactNode;
+  emptyCheck?: (data: T) => boolean;
+  emptyTitle?: string;
+  emptyHint?: string;
+  height?: number;
+}) {
+  if (state.status === "live" && state.fresh) {
+    if (emptyCheck && emptyCheck(state.data)) {
+      return (
+        <div className="flex flex-col items-center justify-center gap-2 py-10 text-center" style={{ minHeight: height / 2 }}>
+          <div className="text-[13px] text-mute">{emptyTitle}</div>
+          {emptyHint && <div className="max-w-md text-[11.5px] leading-relaxed text-faint">{emptyHint}</div>}
+          {state.refresh && (
+            <button onClick={state.refresh} className="mt-1 flex items-center gap-1 rounded-lg border border-line px-2.5 py-1 text-[11px] text-mute hover:border-accent/40 hover:text-accent">
+              <RefreshCw size={11} /> 刷新
+            </button>
+          )}
+        </div>
+      );
+    }
+    return <>{children(state.data)}</>;
+  }
+
+  if (state.error && !state.loading) {
+    const restricted = state.error.includes("客户端专用");
+    return (
+      <div
+        className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-line/80 bg-white/[0.015] px-4 py-6 text-center"
+        style={{ minHeight: height }}
+      >
+        {restricted ? <Lock size={20} className="text-gold" /> : <AlertCircle size={20} className="text-mute" />}
+        <div className="text-[13px] font-medium text-white/85">{restricted ? "上游 AI 客户端专用数据" : "真实接口暂未返回数据"}</div>
+        <div className="max-w-md text-[11.5px] leading-relaxed text-faint">{state.error}</div>
+        {!restricted && state.refresh && (
+          <button
+            onClick={state.refresh}
+            disabled={state.loading}
+            className="mt-1 flex items-center gap-1.5 rounded-lg border border-line px-3 py-1.5 text-[11.5px] text-mute transition-colors hover:border-accent/40 hover:text-accent"
+          >
+            <RefreshCw size={12} /> 重试
+          </button>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col items-center justify-center gap-2.5 text-[12px] text-faint" style={{ minHeight: height }}>
+      <Loader2 size={20} className="animate-spin text-accent/80" />
+      <span>努力加载中....</span>
     </div>
   );
 }

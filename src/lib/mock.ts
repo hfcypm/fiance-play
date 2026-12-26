@@ -197,8 +197,10 @@ export function mockPool(kind: "up" | "down" | "break", count = 20): PoolRow[] {
   const used = new Set<number>();
   for (let i = 0; i < count; i++) {
     let idx = Math.floor(r() * STOCKS.length);
-    while (used.has(idx)) idx = Math.floor(r() * STOCKS.length);
-    used.add(idx);
+    if (used.size < STOCKS.length) {
+      while (used.has(idx)) idx = Math.floor(r() * STOCKS.length);
+      used.add(idx);
+    }
     const s = STOCKS[idx];
     const q = mockQuote(s.code);
     const changePct = kind === "down" ? -(9.5 + r()) : kind === "break" ? 5 + r() * 5 : 9.9 + r() * 0.2;

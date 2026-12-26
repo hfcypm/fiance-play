@@ -38,6 +38,7 @@ export async function proxyGet(
   const res = await fetch(`/proxy/${clean}${buildQuery(params)}`, {
     headers: clientKey() ? { "x-api-key": clientKey() as string } : {},
     cache: "no-store",
+    signal: AbortSignal.timeout(50000),
   });
   const text = await res.text();
   let json: any = null;

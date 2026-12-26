@@ -1,8 +1,8 @@
 {
-  "name": "hithink-finance-terminal",
+  "name": "finance-terminal",
   "version": "1.0.0",
   "private": true,
-  "description": "同花顺金融数据终端 · Next.js + Tailwind CSS",
+  "description": "金融数据终端 · Next.js + Tailwind CSS",
   "scripts": {
     "dev": "next dev",
     "build": "next build",

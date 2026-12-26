@@ -61,6 +61,7 @@ export interface PoolRow {
   turnover: number;
   amount: number;
   industry?: string;
+  tradeDate?: string;
   raw?: unknown;
 }
 
@@ -91,6 +92,10 @@ export interface DragonTigerRow {
   orgSellNum: number;
   hotRank: number;
   boardType: string;
+  conceptList?: string[];
+  orgNet?: number;
+  hotMoneyNet?: number;
+  rankType?: string | number;
 }
 
 export interface HotRow {
@@ -102,6 +107,7 @@ export interface HotRow {
   rankTrend: "up" | "down" | "flat" | "unknown";
   changePct: number;
   last: number;
+  rankChange?: number;
 }
 
 export interface AbnormalRow {
@@ -114,6 +120,8 @@ export interface AbnormalRow {
   reason: string;
   changePct: number;
   last: number;
+  keywords?: string[];
+  endTime?: string;
 }
 
 export interface Valuation {
@@ -183,6 +191,11 @@ export interface FundProfile {
   riskLevel: string;
   dividend: string;
   purchase: string;
+  fundScale?: number | null;
+  unitNav?: number | null;
+  managerList?: import("./types").ManagerBrief[];
+  tradeRules?: { title: string; time: string }[];
+  rates?: { type: string; condition: string; standard: string; discounted?: string }[];
   raw?: unknown;
 }
 
@@ -229,6 +242,11 @@ export interface ManagerInfo {
   fundCount: number;
   company: string;
   style: string;
+  degree?: string;
+  annualReturnPct?: number | null;
+  maxReturnPct?: number | null;
+  resume?: string;
+  photoUrl?: string;
   raw?: unknown;
 }
 
@@ -245,6 +263,8 @@ export interface DivRow {
   date: string;
   type: string;
   value: number;
+  registrationDate?: string;
+  status?: string;
   raw?: unknown;
 }
 
@@ -257,6 +277,10 @@ export interface OfferingRow {
   startDate: string;
   endDate: string;
   manager: string;
+  subscriptionDate?: string;
+  listingDate?: string;
+  subscriptionCode?: string;
+  issuePrice?: number | null;
   raw?: unknown;
 }
 
@@ -293,6 +317,16 @@ export interface ContractInfo {
   volume: number;
   openInterest: number;
   expireDate: string;
+  varietyName?: string;
+  listDate?: string;
+  lastTradeDate?: string;
+  lastDeliveryDate?: string;
+  strikePrice?: number | null;
+  underlyingCode?: string;
+  optionType?: string;
+  contractMultiplier?: number | null;
+  marginRate?: number | null;
+  transactionFee?: number | null;
   raw?: unknown;
 }
 
@@ -345,6 +379,9 @@ export interface NewsItem {
   tag: string;
   url?: string;
   isFlash: boolean;
+  seq?: string;
+  createTimeMs?: number;
+  tags?: string[];
 }
 
 export interface NoticeRow {
@@ -372,6 +409,9 @@ export interface AnomalyItem {
   tagName: string;
   analysis: string;
   time: string;
+  keywords?: string[];
+  linkUrl?: string;
+  domain?: string;
 }
 
 export interface EventRow {
@@ -414,6 +454,103 @@ export interface CalendarDay {
   isTrading: boolean;
   session: string;
   note: string;
+}
+
+/* ---------- 扩展与新增类型 ---------- */
+
+export interface ManagerBrief {
+  managerId: string;
+  name: string;
+  tenureReturnPct?: number | null;
+  tenureDays?: number | null;
+}
+
+export interface StockInstitutionRow {
+  startDate: string;
+  endDate: string;
+  rangeDays: number;
+  orgBuy: number;
+  orgSell: number;
+  orgNet: number;
+  orgBuyNum: number;
+  orgSellNum: number;
+  orgNetRate: number;
+  buyDepts: { name: string; id: string }[];
+  sellDepts: { name: string; id: string }[];
+}
+
+export interface AuctionOppRow {
+  thscode: string;
+  ticker: string;
+  name: string;
+  warnType: string;
+  warnName: string;
+  warnTime: number;
+  bidPrice: number;
+  bidChangeRatio: number;
+  bidAmount: number;
+  explain: string;
+  grade: string;
+  relatedBlock: string;
+}
+
+export interface DeptClassicInfo {
+  departmentId: string;
+  departmentName: string;
+  thscode: string;
+  stockName: string;
+  boardPattern: string;
+}
+
+export interface HkAppRow {
+  companyName: string;
+  applicationDate: string;
+}
+
+export interface NoticeDetail {
+  seq: string;
+  title: string;
+  reportPeriod: string;
+  items: { title: string; content: string }[];
+  interpretation: string;
+}
+
+export interface FinTablePeriod {
+  endDate: string;
+  report: string;
+  items: { name: string; value: number | null }[];
+}
+
+export interface BacktestData {
+  startDate: string;
+  endDate: string;
+  strategyReturn: number | null;
+  fundReturn: number | null;
+  excessReturn: number | null;
+  winRate: number | null;
+  maxDrawdown: number | null;
+  tradeCount: number;
+  curve: { time: number; value: number }[];
+  trades: { date: string; type: string; price: number; amount: number; shares: number; profit: number | null }[];
+}
+
+export interface DiagYearScore {
+  year: string;
+  scores: { name: string; value: number }[];
+  resilience: { label: string; maxDown: number; sharpe: number }[];
+}
+
+export interface HolderStructure {
+  date: string;
+  instPct: number;
+  retailPct: number;
+  holderCount: number;
+  avgShare: number;
+}
+
+export interface StockSectorMembership {
+  thscode: string;
+  list: { thscode: string; name: string; type: string }[];
 }
 
 export interface SessionTimeline {

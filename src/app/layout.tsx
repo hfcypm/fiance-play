@@ -4,12 +4,12 @@ import { AppShell } from "@/components/shell";
 
 export const metadata: Metadata = {
   title: {
-    default: "同花顺金融终端 · HiThink Finance Terminal",
-    template: "%s · 同花顺金融终端",
+    default: "金融终端 · Finance Terminal",
+    template: "%s · 金融终端",
   },
   description:
-    "基于同花顺金融数据服务的专业级行情终端：A 股、指数与板块、公募基金、期货、期权、港股新股、资讯事件与特色数据全覆盖。",
-  keywords: ["同花顺", "金融数据", "A股", "行情", "基金", "期货", "期权", "龙虎榜", "涨停"],
+    "专业级行情终端：A 股、指数与板块、公募基金、期货、期权、港股新股、资讯事件与特色数据全覆盖。",
+  keywords: ["金融数据", "A股", "行情", "基金", "期货", "期权", "龙虎榜", "涨停"],
 };
 
 export const viewport: Viewport = {
@@ -20,7 +20,14 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="zh-CN">
+    <html lang="zh-CN" suppressHydrationWarning>
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{if(localStorage.getItem("terminal_theme")==="light"){document.documentElement.dataset.theme="light";document.documentElement.style.colorScheme="light";}}catch(e){}})();`,
+          }}
+        />
+      </head>
       <body>
         <AppShell>{children}</AppShell>
       </body>

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-const KEY = "hithink_watchlist";
+const KEY = "terminal_watchlist";
 
 function read(): string[] {
   if (typeof window === "undefined") return [];
