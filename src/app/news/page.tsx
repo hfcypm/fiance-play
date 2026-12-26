@@ -191,19 +191,50 @@ export default function NewsPage() {
             <LiveGate state={flash} emptyCheck={(d) => d.length === 0} height={220} emptyTitle="当前栏目暂无快讯">
               {() => (
                 <>
-                  <ul className="space-y-2">
-                    {feed.map((n) => (
-                      <li key={n.seq || n.id}>
-                        <button onClick={() => setSeq(n.id)} className="block w-full rounded-xl border border-line bg-white/[0.02] px-4 py-3 text-left transition-colors hover:border-accent/30">
-                          <div className="text-[13px] leading-snug text-white/90">{n.title}</div>
-                          {n.summary && n.summary !== n.title && <div className="mt-1 line-clamp-2 text-[11.5px] leading-relaxed text-mute">{n.summary}</div>}
-                          <div className="mt-1.5 flex items-center gap-2 text-[10.5px] text-faint">
-                            <Badge tone="accent" className="text-[9.5px]">{n.tag}</Badge>
-                            <span>{n.source}</span><span>·</span><span>{fmtAgo(n.time)}</span>
-                          </div>
-                        </button>
-                      </li>
-                    ))}
+                  <ul className="space-y-2.5">
+                    {feed.map((n, i) => {
+                      const isFirst = i === 0;
+                      const isLast = i === feed.length - 1;
+                      return (
+                        <li key={n.seq || n.id} className="relative pl-7">
+                          {/* 物流进度线：竖向连接线 */}
+                          <span
+                            aria-hidden
+                            className={cn(
+                              "absolute left-[7px] w-px bg-line-strong",
+                              isFirst && isLast
+                                ? "hidden"
+                                : isFirst
+                                  ? "bottom-0 top-[19px]"
+                                  : isLast
+                                    ? "top-0 h-[20px]"
+                                    : "bottom-0 top-0",
+                            )}
+                          />
+                          {/* 圆角拐弯连接至卡片 */}
+                          <span
+                            aria-hidden
+                            className="absolute left-[7px] top-[19px] h-[14px] w-[21px] rounded-bl-[10px] border-b border-l border-line-strong"
+                          />
+                          {/* 节点圆点 */}
+                          <span
+                            aria-hidden
+                            className={cn(
+                              "absolute left-[3px] top-[15px] z-10 h-[9px] w-[9px] rounded-full ring-2 ring-ink-950",
+                              isFirst ? "bg-accent shadow-[0_0_0_3px_rgba(34,211,238,0.18)]" : "border border-accent/60 bg-ink-900",
+                            )}
+                          />
+                          <button onClick={() => setSeq(n.id)} className="block w-full rounded-xl border border-line bg-white/[0.02] px-4 py-3 text-left transition-colors hover:border-accent/30">
+                            <div className="text-[13px] leading-snug text-white/90">{n.title}</div>
+                            {n.summary && n.summary !== n.title && <div className="mt-1 line-clamp-2 text-[11.5px] leading-relaxed text-mute">{n.summary}</div>}
+                            <div className="mt-1.5 flex items-center gap-2 text-[10.5px] text-faint">
+                              <Badge tone="accent" className="text-[9.5px]">{n.tag}</Badge>
+                              <span>{n.source}</span><span>·</span><span>{fmtAgo(n.time)}</span>
+                            </div>
+                          </button>
+                        </li>
+                      );
+                    })}
                   </ul>
                   <div className="mt-3 flex items-center justify-between gap-2 border-t border-line/60 pt-3">
                     {moreError ? (
