@@ -3,7 +3,7 @@
 import React from "react";
 import { Flame, CalendarDays, Activity, Zap, X, Clock, ExternalLink } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { fmtAgo } from "@/lib/format";
+import { fmtAgo, fmtTime, fmtDateTime } from "@/lib/format";
 import { Card, PageHeader, SectionHeader, SourceBadge, Badge, LiveGate } from "@/components/ui";
 import { useNewsFlash, useTopics, useEvents, useAnomalyAnalysis, useArticle, isoDate } from "@/lib/queries";
 import { proxyGet } from "@/lib/client";
@@ -225,7 +225,10 @@ export default function NewsPage() {
                             )}
                           />
                           <button onClick={() => setSeq(n.id)} className="block w-full rounded-xl border border-line bg-white/[0.02] px-4 py-3 text-left transition-colors hover:border-accent/30">
-                            <div className="text-[13px] leading-snug text-white/90">{n.title}</div>
+                            <div className="flex items-start justify-between gap-3">
+                              <div className="min-w-0 flex-1 text-[13px] leading-snug text-white/90">{n.title}</div>
+                              <span className="tnum shrink-0 text-[11px] leading-snug text-faint" title={fmtDateTime(n.time)}>{fmtTime(n.time)}</span>
+                            </div>
                             {n.summary && n.summary !== n.title && <div className="mt-1 line-clamp-2 text-[11.5px] leading-relaxed text-mute">{n.summary}</div>}
                             <div className="mt-1.5 flex items-center gap-2 text-[10.5px] text-faint">
                               <Badge tone="accent" className="text-[9.5px]">{n.tag}</Badge>
