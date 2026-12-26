@@ -32,6 +32,22 @@ const FLASH_CHANNELS = [
 
 const FLASH_PAGE_SIZE = 20;
 
+const TZ8 = 8 * 3600_000;
+const WEEKDAYS = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
+
+/** 北京时间日期键 YYYY-MM-DD */
+const dayKeyOf = (ms: number) => new Date(ms + TZ8).toISOString().slice(0, 10);
+
+/** 日期分隔标签：今天 / 昨天 / MM-DD */
+function dayHeader(ms: number, todayKey: string, yesterdayKey: string) {
+  const key = dayKeyOf(ms);
+  const wd = WEEKDAYS[new Date(ms + TZ8).getUTCDay()];
+  const md = key.slice(5);
+  if (key === todayKey) return { key, tag: "今天", sub: `${md} ${wd}`, isToday: true };
+  if (key === yesterdayKey) return { key, tag: "昨天", sub: `${md} ${wd}`, isToday: false };
+  return { key, tag: md, sub: wd, isToday: false };
+}
+
 function sanitizeHtml(html: string): string {
   return html
     .replace(/<script[\s\S]*?<\/script>/gi, "")
@@ -80,6 +96,20 @@ export default function NewsPage() {
     for (const n of flash.data) map.set(n.seq || n.id, n);
     return Array.from(map.values()).sort((a, b) => b.time - a.time);
   }, [flash.data, older]);
+
+  // 按自然日（北京时间）分组，便于区分今天 / 昨天 / 更早的资讯
+  const todayKey = dayKeyOf(Date.now());
+  const yesterdayKey = dayKeyOf(Date.now() - 86400_000);
+  const groups = React.useMemo(() => {
+    const out: { key: string; items: NewsItem[] }[] = [];
+    for (const n of feed) {
+      const key = dayKeyOf(n.time);
+      const last = out[out.length - 1];
+      if (last && last.key === key) last.items.push(n);
+      else out.push({ key, items: [n] });
+    }
+    return out;
+  }, [feed]);
 
   const loadMoreFlash = async () => {
     if (loadingMore) return;
@@ -189,53 +219,96 @@ export default function NewsPage() {
               ))}
             </div>
             <LiveGate state={flash} emptyCheck={(d) => d.length === 0} height={220} emptyTitle="当前栏目暂无快讯">
-              {() => (
+              {() => {
+                let idx = 0;
+                const total = feed.length;
+                return (
                 <>
-                  <ul className="space-y-2.5">
-                    {feed.map((n, i) => {
-                      const isFirst = i === 0;
-                      const isLast = i === feed.length - 1;
+                  <ul className="relative">
+                    {groups.map((g, gi) => {
+                      const h = dayHeader(g.items[0].time, todayKey, yesterdayKey);
                       return (
-                        <li key={n.seq || n.id} className="relative pl-7">
-                          {/* 物流进度线：竖向连接线 */}
-                          <span
-                            aria-hidden
-                            className={cn(
-                              "absolute left-[7px] w-px bg-line-strong",
-                              isFirst && isLast
-                                ? "hidden"
-                                : isFirst
-                                  ? "bottom-0 top-[19px]"
-                                  : isLast
-                                    ? "top-0 h-[20px]"
-                                    : "bottom-0 top-0",
-                            )}
-                          />
-                          {/* 圆角拐弯连接至卡片 */}
-                          <span
-                            aria-hidden
-                            className="absolute left-[7px] top-[19px] h-[14px] w-[21px] rounded-bl-[10px] border-b border-l border-line-strong"
-                          />
-                          {/* 节点圆点 */}
-                          <span
-                            aria-hidden
-                            className={cn(
-                              "absolute left-[3px] top-[15px] z-10 h-[9px] w-[9px] rounded-full ring-2 ring-ink-950",
-                              isFirst ? "bg-accent shadow-[0_0_0_3px_rgba(34,211,238,0.18)]" : "border border-accent/60 bg-ink-900",
-                            )}
-                          />
-                          <button onClick={() => setSeq(n.id)} className="block w-full rounded-xl border border-line bg-white/[0.02] px-4 py-3 text-left transition-colors hover:border-accent/30">
-                            <div className="flex items-start justify-between gap-3">
-                              <div className="min-w-0 flex-1 text-[13px] leading-snug text-white/90">{n.title}</div>
-                              <span className="tnum shrink-0 text-[11px] leading-snug text-faint" title={fmtDateTime(n.time)}>{fmtTime(n.time)}</span>
+                        <React.Fragment key={`day-${g.key}`}>
+                          {/* 日期分隔节点 */}
+                          <li className="relative pb-1.5 pl-7">
+                            <span
+                              aria-hidden
+                              className={cn("absolute left-[7px] w-px bg-line-strong", gi === 0 ? "bottom-0 top-[14px]" : "bottom-0 top-0")}
+                            />
+                            <span
+                              aria-hidden
+                              className={cn(
+                                "absolute left-[1px] top-[8px] z-10 flex h-[13px] w-[13px] items-center justify-center rounded-full border ring-2 ring-ink-950",
+                                h.isToday ? "border-accent bg-ink-950" : "border-accent/50 bg-ink-900",
+                              )}
+                            >
+                              <span className={cn("h-[5px] w-[5px] rounded-full", h.isToday ? "bg-accent" : "bg-accent/60")} />
+                            </span>
+                            <div className="flex items-center gap-2 py-1">
+                              <span
+                                className={cn(
+                                  "rounded-md px-2 py-0.5 text-[11px] font-semibold",
+                                  h.isToday ? "bg-accent/15 text-accent" : "bg-white/[0.05] text-mute",
+                                )}
+                              >
+                                {h.tag}
+                              </span>
+                              <span className="tnum text-[10.5px] text-faint">{h.sub}</span>
+                              <span className="h-px flex-1 bg-line" />
+                              <span className="tnum text-[10px] text-faint">{g.items.length} 条</span>
                             </div>
-                            {n.summary && n.summary !== n.title && <div className="mt-1 line-clamp-2 text-[11.5px] leading-relaxed text-mute">{n.summary}</div>}
-                            <div className="mt-1.5 flex items-center gap-2 text-[10.5px] text-faint">
-                              <Badge tone="accent" className="text-[9.5px]">{n.tag}</Badge>
-                              <span>{n.source}</span><span>·</span><span>{fmtAgo(n.time)}</span>
-                            </div>
-                          </button>
-                        </li>
+                          </li>
+                          {g.items.map((n) => {
+                            const i = idx++;
+                            const isLast = i === total - 1;
+                            const isFirst = i === 0;
+                            const isToday = dayKeyOf(n.time) === todayKey;
+                            return (
+                              <li key={n.seq || n.id} className={cn("relative pl-7", isLast ? "pb-0" : "pb-2.5")}>
+                                {/* 物流进度线：竖向连接线 */}
+                                <span
+                                  aria-hidden
+                                  className={cn("absolute left-[7px] w-px bg-line-strong", isLast ? "top-0 h-[20px]" : "bottom-0 top-0")}
+                                />
+                                {/* 圆角拐弯连接至卡片 */}
+                                <span
+                                  aria-hidden
+                                  className="absolute left-[7px] top-[19px] h-[14px] w-[21px] rounded-bl-[10px] border-b border-l border-line-strong"
+                                />
+                                {/* 节点圆点 */}
+                                <span
+                                  aria-hidden
+                                  className={cn(
+                                    "absolute left-[3px] top-[15px] z-10 h-[9px] w-[9px] rounded-full ring-2 ring-ink-950",
+                                    isFirst ? "bg-accent shadow-[0_0_0_3px_rgba(34,211,238,0.18)]" : "border border-accent/60 bg-ink-900",
+                                  )}
+                                />
+                                <button
+                                  onClick={() => setSeq(n.id)}
+                                  className={cn(
+                                    "block w-full rounded-xl border bg-white/[0.02] px-4 py-3 text-left transition-colors hover:border-accent/30",
+                                    isToday ? "border-line" : "border-line/70",
+                                  )}
+                                >
+                                  <div className="flex items-start justify-between gap-3">
+                                    <div className={cn("min-w-0 flex-1 text-[13px] leading-snug", isToday ? "text-white/90" : "text-white/75")}>{n.title}</div>
+                                    <span
+                                      className={cn("tnum shrink-0 text-[11px] leading-snug", isToday ? "text-faint" : "text-accent/80")}
+                                      title={fmtDateTime(n.time)}
+                                    >
+                                      {isToday ? fmtTime(n.time) : `${dayKeyOf(n.time).slice(5)} ${fmtTime(n.time)}`}
+                                    </span>
+                                  </div>
+                                  {n.summary && n.summary !== n.title && <div className="mt-1 line-clamp-2 text-[11.5px] leading-relaxed text-mute">{n.summary}</div>}
+                                  <div className="mt-1.5 flex items-center gap-2 text-[10.5px] text-faint">
+                                    <Badge tone="accent" className="text-[9.5px]">{n.tag}</Badge>
+                                    <span>{n.source}</span><span>·</span><span>{fmtAgo(n.time)}</span>
+                                  </div>
+                                </button>
+                              </li>
+                            );
+                          })}
+                        </React.Fragment>
                       );
                     })}
                   </ul>
@@ -258,7 +331,8 @@ export default function NewsPage() {
                     )}
                   </div>
                 </>
-              )}
+                );
+              }}
             </LiveGate>
           </Card>
           <div className="space-y-4">
