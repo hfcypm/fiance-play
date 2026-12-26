@@ -3,18 +3,19 @@
 import React from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft, ChevronRight, Activity } from "lucide-react";
+import { ArrowLeft, ChevronRight, BarChart3, Zap } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { fmtPct, fmtPrice, fmtNum } from "@/lib/format";
+import { fmtPct, fmtPrice, fmtTime } from "@/lib/format";
 import { Card, SectionHeader, SourceBadge, Badge } from "@/components/ui";
-import { CandleChart } from "@/components/charts";
-import { useOptionsContracts, useOptionsKline } from "@/lib/queries";
+import { CandleChart, LineChart } from "@/components/charts";
+import { useOptionsContracts, useOptionsKline, useOptionsIntraday } from "@/lib/queries";
 
 export default function OptionsDetailPage() {
   const params = useParams<{ code: string }>();
   const code = decodeURIComponent(params.code ?? "").toUpperCase();
   const contracts = useOptionsContracts();
   const kline = useOptionsKline(code);
+  const ticks = useOptionsIntraday(code);
   const d = contracts.data.find((c) => c.thscode === code) ?? contracts.data[0] ?? null;
   const up = (d?.changePct ?? 0) >= 0;
 
@@ -44,8 +45,22 @@ export default function OptionsDetailPage() {
       </Card>
 
       <Card className="p-4">
-        <SectionHeader title="K 线" subtitle="日 K" icon={Activity} />
+        <SectionHeader title="K 线" subtitle="日 K" icon={BarChart3} />
         <CandleChart candles={kline.data} height={360} showVolume />
+      </Card>
+
+      <Card className="p-4">
+        <SectionHeader title="分时" subtitle="实时价格走势" icon={Zap} extra={<SourceBadge status={ticks.status} error={ticks.error} onRefresh={ticks.refresh} loading={ticks.loading} />} />
+        {ticks.data.length ? (
+          <LineChart
+            series={[{ name: "价格", color: "#22d3ee", data: ticks.data.map((t) => ({ time: t.time, value: t.price })), fill: true }]}
+            height={260}
+            yFmt={(v) => fmtPrice(v)}
+            xFmt={(t) => fmtTime(t)}
+          />
+        ) : (
+          <div className="py-10 text-center text-[12px] text-faint">分时数据暂不可用</div>
+        )}
       </Card>
     </div>
   );

@@ -228,7 +228,23 @@ export function useFundCompany(companyId: string, opts?: Opts) {
   return useLive("/api/fund/companies/detail", { company_id: companyId }, M.mockCompany(companyId), N.normalizeCompany, opts);
 }
 export function useFundQuota(tab: string, opts?: Opts) {
-  return useLive("/api/fund/quota/list", { tab }, M.mockFundProfile("demo") as any, (r) => r?.data ?? r, opts);
+  // QDII 额度：总额度 / 已用 / 剩余
+  const fallback = [
+    { label: "总额度", value: "1200 亿", numeric: 1200 },
+    { label: "已使用", value: "860 亿", numeric: 860 },
+    { label: "剩余额度", value: "340 亿", numeric: 340 },
+  ] as any;
+  return useLive(
+    "/api/fund/quota/list",
+    { tab },
+    fallback,
+    (r) => {
+      const items = Array.isArray(r?.data?.item) ? r.data.item : Array.isArray(r?.data) ? r.data : [];
+      if (!items.length) return fallback;
+      return items.map((o: any) => ({ label: String(o.label ?? o.name ?? o.item ?? ""), value: String(o.value ?? o.amount ?? "--"), numeric: Number(o.numeric ?? o.value ?? 0) }));
+    },
+    opts,
+  );
 }
 export function useFundBacktestIndicators(opts?: Opts) {
   return useLive("/api/fund/backtest/indicators", {}, [{ indicator: "近一年收益率", type: "return" }, { indicator: "最大回撤", type: "drawdown" }, { indicator: "夏普比率", type: "sharpe" }] as any, (r) => r?.data ?? r, opts);
@@ -295,7 +311,13 @@ export function useEvents(opts?: Opts) {
   return useLive("/api/news/events/search", { size: 20 }, M.mockEvents(), N.normalizeEvents, opts);
 }
 export function useArticle(encodedSeq: string, opts?: Opts) {
-  return useLive("/api/news/article/detail", { client_type: "WEB", encoded_seq: encodedSeq }, M.mockArticle(encodedSeq), N.normalizeArticle, opts);
+  return useLive(
+    encodedSeq ? "/api/news/article/detail" : null,
+    { client_type: "WEB", encoded_seq: encodedSeq },
+    M.mockArticle(encodedSeq || "demo"),
+    N.normalizeArticle,
+    opts,
+  );
 }
 
 /* ---------- 港股 / 日历 ---------- */
@@ -318,3 +340,94 @@ export function useWatchlistQuotes(codes: string[], opts?: Opts) {
 }
 
 export { AX_CODES };
+
+/* ---------- 高频 (新增) ---------- */
+export function useHighFrequencyIntraday(code: string, opts?: Opts) {
+  const dayStart = new Date();
+  dayStart.setUTCHours(0, 0, 0, 0);
+  return useLive(
+    "/api/a-share/high-frequency/intraday",
+    { thscode: code, start: dayStart.getTime(), end: Date.now(), interval: "1m" },
+    M.mockIntraday(code, 240),
+    N.normalizeIntraday,
+    opts,
+  );
+}
+
+export function useOptionsIntraday(code: string, opts?: Opts) {
+  return useLive("/api/options/prices/intraday", { thscode: code }, M.mockIntraday(code), N.normalizeIntraday, opts);
+}
+
+export function useHkIssueDetail(issueCode: string, opts?: Opts) {
+  return useLive(
+    issueCode ? "/api/hk-share/ipo/issue-detail" : null,
+    { issue_code: issueCode },
+    {
+      issueCode: issueCode,
+      ticker: issueCode,
+      name: "港股新股",
+      priceLow: 1.2,
+      priceHigh: 1.6,
+      lots: 100,
+      listingDate: "",
+      statusText: "认购中",
+    },
+    (r) => {
+      const d = r?.data ?? r ?? {};
+      return {
+        issueCode: String(d.issue_code ?? d.issueCode ?? issueCode),
+        ticker: String(d.ticker ?? ""),
+        name: String(d.name ?? ""),
+        priceLow: Number(d.price_low ?? d.priceLow ?? 0),
+        priceHigh: Number(d.price_high ?? d.priceHigh ?? 0),
+        lots: Number(d.lots ?? 0),
+        statusText: String(d.status_text ?? d.statusText ?? ""),
+        listingDate: String(d.listing_date ?? d.listingDate ?? ""),
+      };
+    },
+    opts,
+  );
+}
+
+export function useFuturesF10(variety: string, opts?: Opts) {
+  // F10 宏观指标：国际油价/汇率/利率/原油产量等
+  return useLive(
+    variety ? "/api/futures/fundamentals/indicators-historical" : null,
+    { variety, limit: 20 },
+    [{ name: "国际油价", value: 78.4, unit: "USD/桶" }, { name: "美元/人民币", value: 7.12, unit: "" }, { name: "LME铜价", value: 9450, unit: "USD/吨" }, { name: "美元/日元", value: 151.8, unit: "" }],
+    (r) => {
+      const items = Array.isArray(r?.data?.item) ? r.data.item : Array.isArray(r?.data) ? r.data : [];
+      return items.map((o: any) => ({
+        name: String(o.name ?? o.symbol ?? ""),
+        value: Number(o.value ?? o.price ?? 0),
+        unit: String(o.unit ?? o.unit_name ?? ""),
+        changePct: o.change_pct != null ? Number(o.change_pct) : undefined,
+      }));
+    },
+    opts,
+  );
+}
+
+export function useFuturesVarietyPlates(opts?: Opts) {
+  return useLive(
+    "/api/futures/variety-plates/list",
+    {},
+    [{ name: "农产品", count: 9 }, { name: "上期所", count: 11 }, { name: "能源", count: 5 }, { name: "贵金属", count: 3 }, { name: "有色", count: 7 }, { name: "金融", count: 2 }],
+    (r) => {
+      const items = Array.isArray(r?.data?.item) ? r.data.item : Array.isArray(r?.data) ? r.data : [];
+      return items.map((o: any) => ({ name: String(o.name ?? o.plate_name ?? ""), count: Number(o.count ?? o.variety_count ?? 0) }));
+    },
+    opts,
+  );
+}
+
+/* ---------- 资金流向历史 ---------- */
+export function useCapitalFlowHistorical(code: string, opts?: Opts) {
+  return useLive(
+    "/api/a-share/capital-flow/historical",
+    { thscode: code, report_date: new Date().toISOString().slice(0, 10) },
+    M.mockFlow(code, 30),
+    N.normalizeFlow,
+    opts,
+  );
+}

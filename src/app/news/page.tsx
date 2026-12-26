@@ -2,12 +2,12 @@
 
 import React from "react";
 import Link from "next/link";
-import { Newspaper, Flame, CalendarDays, Activity, FileText, ArrowRight, Zap } from "lucide-react";
+import { Flame, CalendarDays, Activity, Zap, X, Clock } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { fmtAgo, fmtDateTime } from "@/lib/format";
-import { Card, PageHeader, SectionHeader, SourceBadge, Badge, Tabs } from "@/components/ui";
+import { fmtAgo } from "@/lib/format";
+import { Card, PageHeader, SectionHeader, SourceBadge, Badge } from "@/components/ui";
 import { NewsList } from "@/components/tables";
-import { useNewsFlash, useTopics, useEvents, useAnomalyAnalysis, useHkIpo, useTradingCalendar } from "@/lib/queries";
+import { useNewsFlash, useTopics, useEvents, useAnomalyAnalysis, useArticle } from "@/lib/queries";
 
 const TABS = [
   { key: "flash", label: "实时快讯", icon: Zap },
@@ -24,6 +24,9 @@ export default function NewsPage() {
   const topics = useTopics();
   const events = useEvents();
   const anomalies = useAnomalyAnalysis();
+  const [seq, setSeq] = React.useState<string | null>(null);
+  const article = useArticle(seq ?? "");
+  const close = () => setSeq(null);
 
   return (
     <div className="animate-fade-up space-y-5">
@@ -46,18 +49,18 @@ export default function NewsPage() {
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1.4fr_1fr]">
           <Card className="p-5">
             <SectionHeader title="实时快讯" subtitle="最新资讯" icon={Zap} extra={<span className="tnum text-[11px] text-faint">{flash.data.length} 条</span>} />
-            <NewsList items={flash.data.slice(0, 20)} dense />
+            <ul className="space-y-2">{flash.data.slice(0, 20).map((n) => <li key={n.id}><button onClick={() => setSeq(n.id)} className="block w-full rounded-xl border border-line bg-white/[0.02] px-4 py-3 text-left transition-colors hover:border-accent/30"><div className="line-clamp-2 text-[13px] text-white/85">{n.title}</div><div className="mt-1 flex items-center gap-2 text-[10.5px] text-faint"><span>{n.source}</span><span>·</span><span>{fmtAgo(n.time)}</span></div></button></li>)}</ul>
           </Card>
           <div className="space-y-4">
             <Card className="p-5">
               <SectionHeader title="热门专题" icon={Flame} />
               <div className="space-y-2.5">
                 {topics.data.slice(0, 6).map((t) => (
-                  <Link key={t.id} href="/news" className="group block rounded-xl border border-line bg-white/[0.02] p-3 transition-colors hover:border-accent/30">
+                  <button key={t.id} onClick={() => setSeq(t.id)} className="group block w-full rounded-xl border border-line bg-white/[0.02] p-3 text-left transition-colors hover:border-accent/30">
                     <div className="text-[12.5px] font-medium text-white/85 group-hover:text-accent">{t.title}</div>
                     <div className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-mute">{t.summary}</div>
                     <div className="mt-1.5 flex items-center gap-2 text-[10px] text-faint"><span>{t.source}</span><span>·</span><span>{fmtAgo(t.time)}</span></div>
-                  </Link>
+                  </button>
                 ))}
               </div>
             </Card>
@@ -82,7 +85,7 @@ export default function NewsPage() {
       {tab === "topics" && (
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
           {topics.data.map((t) => (
-            <Link key={t.id} href="/news" className="group rounded-2xl border border-line bg-white/[0.02] p-4 transition-all hover:-translate-y-0.5 hover:border-accent/30 hover:shadow-glow">
+            <button key={t.id} onClick={() => setSeq(t.id)} className="group rounded-2xl border border-line bg-white/[0.02] p-4 text-left transition-all hover:-translate-y-0.5 hover:border-accent/30 hover:shadow-glow">
               <div className="flex items-center justify-between">
                 <span className="text-[13.5px] font-semibold text-white/90 group-hover:text-accent">{t.title}</span>
                 <Flame size={13} className="text-gold" />
@@ -91,7 +94,7 @@ export default function NewsPage() {
               <div className="mt-3 flex items-center gap-2 text-[10px] text-faint">
                 <span>{t.source}</span><span>·</span><span>{fmtAgo(t.time)}</span><span>·</span><span>热度 {t.heat}</span>
               </div>
-            </Link>
+            </button>
           ))}
         </div>
       )}
@@ -135,6 +138,32 @@ export default function NewsPage() {
               <p className="mt-2 line-clamp-2 text-[11.5px] leading-relaxed text-mute">{a.analysis}</p>
             </Link>
           ))}
+        </div>
+      )}
+
+      {/* 文章详情浮层 */}
+      {seq && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink-950/70 p-4 backdrop-blur-sm" onClick={close}>
+          <div className="max-h-[85vh] w-full max-w-2xl overflow-auto rounded-2xl border border-line bg-ink-900 p-6 shadow-glow" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <Badge tone={article.data.isFlash ? "accent" : "violet"}>{article.data.isFlash ? "快讯" : "专题"}</Badge>
+                <h2 className="mt-2 text-[18px] font-bold leading-snug text-white">{article.data.title || "—"}</h2>
+                <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[10.5px] text-faint">
+                  <span>{article.data.source}</span>
+                  <span>·</span>
+                  <span>{article.data.author || "同花顺财经"}</span>
+                  <span>·</span>
+                  <Clock size={11} />
+                  <span>{article.data.publishTime ? fmtAgo(article.data.publishTime) : ""}</span>
+                </div>
+              </div>
+              <button onClick={close} className="shrink-0 rounded-md border border-line p-1.5 text-mute transition-colors hover:text-white"><X size={16} /></button>
+            </div>
+            <p className="mt-4 line-clamp-4 text-[13px] leading-relaxed text-mute">{article.data.summary}</p>
+            <div className="mt-4 border-t border-line/60 pt-4 text-[13px] leading-loose text-white/85">{article.data.content || "暂无正文内容（演示）"}</div>
+            <SourceBadge status={article.status} error={article.error} onRefresh={article.refresh} loading={article.loading} />
+          </div>
         </div>
       )}
 

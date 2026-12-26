@@ -2,12 +2,12 @@
 
 import React from "react";
 import Link from "next/link";
-import { CandlestickChart, Search, ArrowRight, ArrowUpDown, TrendingUp } from "lucide-react";
+import { CandlestickChart, Search, ArrowRight, TrendingUp, Layers, Globe } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { fmtPct, fmtNum, fmtPrice } from "@/lib/format";
 import { Card, PageHeader, SectionHeader, SourceBadge, Tabs } from "@/components/ui";
 import { LineChart } from "@/components/charts";
-import { useFuturesVarieties, useFuturesContracts, useFuturesPositions } from "@/lib/queries";
+import { useFuturesVarieties, useFuturesContracts, useFuturesPositions, useFuturesF10, useFuturesVarietyPlates } from "@/lib/queries";
 import { useWatchlist } from "@/hooks/useWatchlist";
 import type { ContractInfo } from "@/lib/types";
 
@@ -19,6 +19,8 @@ export default function FuturesPage() {
   const varieties = useFuturesVarieties();
   const contracts = useFuturesContracts();
   const positions = useFuturesPositions();
+  const f10 = useFuturesF10(varieties.data[0]?.thscode ?? "IF");
+  const plates = useFuturesVarietyPlates();
 
   const list = contracts.data.filter((c) => {
     const needle = q.trim().toLowerCase();
@@ -134,6 +136,34 @@ export default function FuturesPage() {
           ))}
         </div>
       </Card>
+
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+        {/* 品种板块 */}
+        <Card className="p-5">
+          <SectionHeader title="品种板块" subtitle="各板块品种数量" icon={Layers} />
+          <div className="space-y-2">
+            {plates.data.map((p: any, i: number) => (
+              <div key={p.name} className="flex items-center justify-between rounded-lg border border-line bg-white/[0.02] px-4 py-2.5">
+                <span className="text-[13px] text-white/85">{p.name}</span>
+                <span className="tnum text-[12px] text-mute">{p.count} 个</span>
+              </div>
+            ))}
+          </div>
+        </Card>
+        {/* F10 宏观指标 */}
+        <Card className="p-5">
+          <SectionHeader title="F10 宏观指标" subtitle="国际市场 · 参考" icon={Globe} />
+          <div className="grid grid-cols-2 gap-2.5">
+            {f10.data.map((f: any, i: number) => (
+              <div key={i} className="rounded-xl border border-line bg-white/[0.02] p-3">
+                <div className="text-[10.5px] text-faint">{f.name}</div>
+                <div className="tnum mt-1 text-[16px] font-semibold text-white/90">{f.value}<span className="ml-0.5 text-[10px] text-faint">{f.unit}</span></div>
+                {f.changePct != null && <div className={cn("tnum mt-0.5 text-[10.5px]", f.changePct >= 0 ? "text-up" : "text-down")}>{fmtPct(f.changePct)}</div>}
+              </div>
+            ))}
+          </div>
+        </Card>
+      </div>
     </div>
   );
 }

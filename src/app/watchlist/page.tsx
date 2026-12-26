@@ -1,10 +1,8 @@
 "use client";
 
 import React from "react";
-import { Star, LineChart, Trash2, Info } from "lucide-react";
-import { cn } from "@/lib/cn";
-import { fmtPrice, fmtPct } from "@/lib/format";
-import { Card, PageHeader, SectionHeader, SourceBadge, Empty } from "@/components/ui";
+import { Star, Trash2, Info } from "lucide-react";
+import { Card, PageHeader, SourceBadge } from "@/components/ui";
 import { QuoteTable } from "@/components/tables";
 import { useWatchlist } from "@/hooks/useWatchlist";
 import { useStockQuotes } from "@/lib/queries";

@@ -1,16 +1,16 @@
 "use client";
 
 import React from "react";
-import { Flame, TrendingUp, AlertTriangle, Activity, Zap, BarChart3, Gauge, Crosshair, Radar, ArrowRight } from "lucide-react";
+import { Flame, TrendingUp, AlertTriangle, Activity, Zap, BarChart3, Gauge, Crosshair, Radar } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { fmtMoney, fmtPct, fmtPrice, fmtTime } from "@/lib/format";
-import { Card, PageHeader, SectionHeader, SourceBadge, Badge, ProgressBar, KV, Tabs } from "@/components/ui";
+import { Card, PageHeader, SectionHeader, SourceBadge, Badge, ProgressBar, Tabs } from "@/components/ui";
 import { LineChart } from "@/components/charts";
 import { PoolTable, HotTable, DragonTigerTable } from "@/components/tables";
 import {
   useLimitStats, useLimitUpPool, useLimitDownPool, useLimitBreakPool, useLimitLadder,
-  useDragonTiger, useHotList, useAbnormalMonitor, useAuctionSnapshot, useChipShape,
-  useTurnoverPrediction, useLimitStats as _unused,
+  useDragonTiger, useHotList, useAbnormalMonitor, useAuctionSnapshot, useAuctionOpportunities,
+  useSkyrocket, useChipShape, useTurnoverPrediction, useDragonTigerDepartments, useAnomalyList,
 } from "@/lib/queries";
 import Link from "next/link";
 
@@ -24,6 +24,10 @@ const TABS = [
   { key: "auction", label: "竞价筛选", icon: Crosshair },
   { key: "chip", label: "筹码形态", icon: Radar },
   { key: "prediction", label: "成交额预测", icon: Activity },
+  { key: "skyrocket", label: "飙升榜", icon: Zap },
+  { key: "opportunities", label: "竞价机会", icon: Crosshair },
+  { key: "departments", label: "营业部龙虎榜", icon: BarChart3 },
+  { key: "anomalies", label: "异动分析", icon: AlertTriangle },
 ] as const;
 
 type TabKey = (typeof TABS)[number]["key"];
@@ -43,6 +47,10 @@ export default function SpecialsPage() {
   const auction = useAuctionSnapshot(["600519.SH", "300750.SZ", "000858.SZ", "601318.SH"]);
   const chip = useChipShape();
   const prediction = useTurnoverPrediction();
+  const skyrocket = useSkyrocket();
+  const opportunities = useAuctionOpportunities();
+  const departments = useDragonTigerDepartments();
+  const anomalyList = useAnomalyList();
 
   const s = stats.data;
 
@@ -230,6 +238,64 @@ export default function SpecialsPage() {
             ))}
           </div>
         </Card>
+      )}
+
+      {/* 飙升榜 */}
+      {tab === "skyrocket" && (
+        <Card className="overflow-hidden p-0">
+          <div className="border-b border-line px-5 py-3.5"><span className="text-[14px] font-semibold text-white/90">飙升榜</span></div>
+          <HotTable rows={skyrocket.data} />
+        </Card>
+      )}
+
+      {/* 竞价机会筛选 */}
+      {tab === "opportunities" && (
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+          {opportunities.data.map((o, i) => (
+            <Link key={`${o.thscode}-${i}`} href={`/stock/${encodeURIComponent(o.thscode)}`} className="rounded-2xl border border-line bg-white/[0.02] p-4 transition-all hover:-translate-y-0.5 hover:border-accent/30">
+              <div className="flex items-center justify-between">
+                <Badge tone="gold">{o.monitorLabel || "竞价"}</Badge>
+                <span className="tnum text-[10px] text-faint">{o.startTime}</span>
+              </div>
+              <div className="mt-2 text-[13.5px] font-semibold text-white/90">{o.name}</div>
+              <div className="tnum mt-0.5 text-[10.5px] text-faint">{o.thscode}</div>
+              <p className="mt-2 line-clamp-2 text-[11.5px] leading-relaxed text-mute">{o.reason}</p>
+              <div className="mt-2 flex items-center justify-between">
+                <span className={cn("tnum text-[12px] font-semibold", o.changePct >= 0 ? "text-up" : "text-down")}>{fmtPct(o.changePct)}</span>
+                <span className="tnum text-[11px] text-mute">{fmtPrice(o.last)}</span>
+              </div>
+            </Link>
+          ))}
+        </div>
+      )}
+
+      {/* 营业部龙虎榜 */}
+      {tab === "departments" && (
+        <Card className="overflow-hidden p-0">
+          <div className="flex items-center justify-between border-b border-line px-5 py-3.5"><span className="text-[14px] font-semibold text-white/90">营业部龙虎榜</span><span className="tnum text-[11px] text-faint">{departments.data.length} 条</span></div>
+          <DragonTigerTable rows={departments.data} />
+        </Card>
+      )}
+
+      {/* 异动分析列表 */}
+      {tab === "anomalies" && (
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 xl:grid-cols-3">
+          {anomalyList.data.map((a, i) => (
+            <Link key={`${a.thscode}-${i}`} href={`/stock/${encodeURIComponent(a.thscode)}`} className="rounded-2xl border border-line bg-white/[0.02] p-4 transition-all hover:-translate-y-0.5 hover:border-accent/30">
+              <div className="flex items-center justify-between">
+                <Badge tone="accent">{a.monitorLabel || a.monitorType || "异动"}</Badge>
+                <span className="tnum text-[10px] text-faint">{a.startTime}</span>
+              </div>
+              <div className="mt-2 text-[13.5px] font-semibold text-white/90">{a.name}</div>
+              <div className="tnum mt-0.5 text-[10.5px] text-faint">{a.thscode}</div>
+              <p className="mt-2 line-clamp-2 text-[11.5px] leading-relaxed text-mute">{a.reason || "—"}</p>
+              <div className="mt-2 flex items-center justify-between">
+                <span className={cn("tnum text-[12px] font-semibold", a.changePct >= 0 ? "text-up" : "text-down")}>{fmtPct(a.changePct)}</span>
+                <span className="tnum text-[11px] text-mute">{fmtPrice(a.last)}</span>
+              </div>
+            </Link>
+          ))}
+        </div>
       )}
 
       {/* 成交额预测 */}

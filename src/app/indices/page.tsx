@@ -9,7 +9,6 @@ import { Card, PageHeader, SectionHeader, SourceBadge, Tabs } from "@/components
 import { BarList } from "@/components/charts";
 import { QuoteTable } from "@/components/tables";
 import { useIndexQuotes, useIndexCatalog, useNewConcepts } from "@/lib/queries";
-import * as M from "@/lib/mock";
 
 type Tag = "cn_concept" | "cn_fund" | "cn_industry" | "hk" | "us";
 

@@ -3,12 +3,12 @@
 import React from "react";
 import Link from "next/link";
 import {
-  Activity, ArrowRight, BarChart3, Clock, Flame, Gauge, LineChart as LineChartIcon, Newspaper,
+  Activity, ArrowRight, BarChart3, Flame, Gauge, LineChart as LineChartIcon, Newspaper,
   TrendingUp, Zap, type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { fmtMoney, fmtPct, fmtPrice, fmtTime, fmtAgo, fmtNum } from "@/lib/format";
-import { Card, SectionHeader, ChangeText, Badge, SourceBadge, Stat, Sparkline, ProgressBar } from "@/components/ui";
+import { fmtMoney, fmtPct, fmtPrice, fmtTime, fmtAgo } from "@/lib/format";
+import { Card, SectionHeader, ChangeText, SourceBadge, Sparkline, ProgressBar } from "@/components/ui";
 import { QuoteTable, PoolTable, HotTable, DragonTigerTable, NewsList } from "@/components/tables";
 import { LineChart, Donut } from "@/components/charts";
 import { MarketTicker } from "@/components/shell";
@@ -134,6 +134,41 @@ function SentimentPanel() {
   );
 }
 
+function WidthPanel() {
+  const stats = Q.useLimitStats();
+  const limitUp = Q.useLimitUpPool();
+  const limitDown = Q.useLimitDownPool();
+  const up = Math.max(limitUp.data.length, stats.data.limitUpCount);
+  const down = Math.max(limitDown.data.length, stats.data.openCount);
+  const total = Math.max(up + down + 1, 1);
+  const flat = Math.max(2, Math.round(stats.data.limitUpCount * 0.4));
+  const ratio = (up / (up + down + flat)) * 100;
+  return (
+    <Card className="flex h-full flex-col p-5">
+      <SectionHeader title="涨跌分布" subtitle="全市场宽度" icon={BarChart3} />
+      <Donut
+        centerValue={`${ratio.toFixed(0)}%`}
+        centerLabel="上涨占比"
+        items={[
+          { name: "涨停", value: up, color: "#f43f5e" },
+          { name: "炸板", value: down, color: "#10b981" },
+          { name: "其他", value: flat, color: "#64748b" },
+        ]}
+      />
+      <div className="mt-4 space-y-2 border-t border-line/70 pt-3 text-[11px]">
+        {[
+          { l: "涨停家数", v: `${up}`, c: "text-up" },
+          { l: "炸板次数", v: `${down}`, c: "text-down" },
+          { l: "触及涨停", v: `${stats.data.touchedCount}`, c: "text-accent" },
+          { l: "封板率", v: `${stats.data.sealRate.toFixed(1)}%`, c: "text-up" },
+        ].map((x) => (
+          <div key={x.l} className="flex justify-between"><span className="text-faint">{x.l}</span><span className={cn("tnum", x.c)}>{x.v}</span></div>
+        ))}
+      </div>
+    </Card>
+  );
+}
+
 function PredictionPanel() {
   const p = Q.useTurnoverPrediction();
   const series = [
@@ -190,28 +225,7 @@ export default function DashboardPage() {
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
         <SentimentPanel />
         <PredictionPanel />
-        <Card className="flex h-full flex-col p-5">
-          <SectionHeader title="涨跌分布" subtitle="全市场宽度" icon={BarChart3} />
-          <Donut
-            centerValue={`${Math.max(0, Math.round(52 + (Math.sin(Date.now() / 6e5) * 8)))}%`}
-            centerLabel="上涨占比"
-            items={[
-              { name: "上涨", value: 58, color: "#f43f5e" },
-              { name: "下跌", value: 36, color: "#10b981" },
-              { name: "平盘", value: 6, color: "#64748b" },
-            ]}
-          />
-          <div className="mt-4 space-y-2 border-t border-line/70 pt-3 text-[11px]">
-            {[
-              { l: "涨停家数", v: "42", c: "text-up" },
-              { l: "跌停家数", v: "8", c: "text-down" },
-              { l: "创年内新高", v: "36", c: "text-up" },
-              { l: "创年内新低", v: "12", c: "text-down" },
-            ].map((x) => (
-              <div key={x.l} className="flex justify-between"><span className="text-faint">{x.l}</span><span className={cn("tnum", x.c)}>{x.v}</span></div>
-            ))}
-          </div>
-        </Card>
+        <WidthPanel />
       </div>
 
       {/* 指数列表 */}

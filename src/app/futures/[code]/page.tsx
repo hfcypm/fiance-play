@@ -3,10 +3,10 @@
 import React from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft, ChevronRight, CandlestickChart, ArrowRight, Activity, Layers, Flag, CalendarDays } from "lucide-react";
+import { ArrowLeft, ChevronRight, CandlestickChart, Activity, Layers, Flag, CalendarDays } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { fmtPct, fmtPrice, fmtNum, fmtDateTime } from "@/lib/format";
-import { Card, SectionHeader, SourceBadge, KV, Badge } from "@/components/ui";
+import { Card, SectionHeader, SourceBadge, Badge } from "@/components/ui";
 import { CandleChart, LineChart } from "@/components/charts";
 import { useFuturesDetail, useFuturesKline, useFuturesIntraday, useFuturesBasis, useFuturesWarehouse, useFuturesCalendar } from "@/lib/queries";
 
