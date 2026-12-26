@@ -1,12 +1,13 @@
 "use client";
 
 import React from "react";
-import { KeyRound, ShieldCheck, Eye, EyeOff, Save, Check, Info, Globe, RefreshCw, Activity, Sun, Moon, Palette } from "lucide-react";
+import { KeyRound, ShieldCheck, Eye, EyeOff, Save, Check, Info, Globe, RefreshCw, Activity, Sun, Moon, Palette, Type } from "lucide-react";
 import { Card, PageHeader, SectionHeader, Badge } from "@/components/ui";
 import { CLIENT_KEY_STORAGE } from "@/lib/config";
 import { proxyGet } from "@/lib/client";
 import { friendlyApiError } from "@/hooks/useLive";
 import { useTheme } from "@/hooks/useTheme";
+import { useFontSize, FONT_SIZE_OPTIONS } from "@/hooks/useFontSize";
 
 type ConnState = { state: "idle" | "ok" | "fail"; ms: number | null; message: string };
 
@@ -18,6 +19,7 @@ export default function SettingsPage() {
   const [checking, setChecking] = React.useState(false);
   const [hasLocalOverride, setHasLocalOverride] = React.useState(false);
   const { theme, setTheme } = useTheme();
+  const { size: fontSize, setSize: setFontSize } = useFontSize();
 
   React.useEffect(() => {
     try {
@@ -196,6 +198,40 @@ export default function SettingsPage() {
             {theme === "light" && <Badge tone="accent">当前</Badge>}
           </button>
         </div>
+      </Card>
+
+      <Card className="p-5">
+        <SectionHeader title="界面字号" subtitle="调整全站文字大小，选择会保存在当前浏览器并实时生效" icon={Type} />
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {FONT_SIZE_OPTIONS.map((opt) => {
+            const active = fontSize === opt.value;
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() => setFontSize(opt.value)}
+                aria-pressed={active}
+                className={`rounded-xl border px-3.5 py-3 text-left transition-colors ${
+                  active
+                    ? "border-accent/50 bg-accent/10 text-white"
+                    : "border-line bg-white/[0.02] text-mute hover:border-line-strong hover:text-white/90"
+                }`}
+              >
+                <span className="flex items-center justify-between">
+                  <span className="text-[14px] font-medium">{opt.label}</span>
+                  {active && <Badge tone="accent">当前</Badge>}
+                </span>
+                <span className="mt-1 block text-[11px] text-faint">{opt.scale} · {opt.desc}</span>
+                <span className="mt-2 block truncate text-mute" style={{ fontSize: `${12 * opt.factor}px` }}>
+                  Aa 行情 12.34%
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        <p className="mt-3 text-[11.5px] leading-relaxed text-faint">
+          字号会实时作用于所有页面（表格、卡片、弹窗、图表标题等），无需刷新；如紧凑区域出现换行挤压，可切回「标准」。
+        </p>
       </Card>
 
       <Card className="p-5">

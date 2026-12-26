@@ -328,3 +328,40 @@ html[data-theme="light"] .text-ink-950 { color: #041018; }
 /* 资讯正文 */
 html[data-theme="light"] .article-body a { color: #0891b2; }
 html[data-theme="light"] .article-body strong { color: #0f172a; }
+
+/* ============================================================
+   全局字号缩放（通过 html[data-font="sm|md|lg|xl"] 触发）
+   覆盖全站任意 px 字号工具类与 rem 字号类，不改动布局结构
+   ============================================================ */
+html[data-font="sm"] { --font-scale: 0.9; }
+html[data-font="md"] { --font-scale: 1; }
+html[data-font="lg"] { --font-scale: 1.1; }
+html[data-font="xl"] { --font-scale: 1.2; }
+
+html[data-font] .text-\[9px\] { font-size: calc(9px * var(--font-scale)); }
+html[data-font] .text-\[9\.5px\] { font-size: calc(9.5px * var(--font-scale)); }
+html[data-font] .text-\[10px\] { font-size: calc(10px * var(--font-scale)); }
+html[data-font] .text-\[10\.5px\] { font-size: calc(10.5px * var(--font-scale)); }
+html[data-font] .text-\[11px\] { font-size: calc(11px * var(--font-scale)); }
+html[data-font] .text-\[11\.5px\] { font-size: calc(11.5px * var(--font-scale)); }
+html[data-font] .text-\[12px\] { font-size: calc(12px * var(--font-scale)); }
+html[data-font] .text-\[12\.5px\] { font-size: calc(12.5px * var(--font-scale)); }
+html[data-font] .text-\[13px\] { font-size: calc(13px * var(--font-scale)); }
+html[data-font] .text-\[13\.5px\] { font-size: calc(13.5px * var(--font-scale)); }
+html[data-font] .text-\[14px\] { font-size: calc(14px * var(--font-scale)); }
+html[data-font] .text-\[15px\] { font-size: calc(15px * var(--font-scale)); }
+html[data-font] .text-\[16px\] { font-size: calc(16px * var(--font-scale)); }
+html[data-font] .text-\[17px\] { font-size: calc(17px * var(--font-scale)); }
+html[data-font] .text-\[18px\] { font-size: calc(18px * var(--font-scale)); }
+html[data-font] .text-\[20px\] { font-size: calc(20px * var(--font-scale)); }
+html[data-font] .text-\[21px\] { font-size: calc(21px * var(--font-scale)); }
+html[data-font] .text-\[22px\] { font-size: calc(22px * var(--font-scale)); }
+html[data-font] .text-\[26px\] { font-size: calc(26px * var(--font-scale)); }
+html[data-font] .text-\[36px\] { font-size: calc(36px * var(--font-scale)); }
+html[data-font] .text-\[38px\] { font-size: calc(38px * var(--font-scale)); }
+
+html[data-font] .text-xs { font-size: calc(0.75rem * var(--font-scale)); line-height: calc(1rem * var(--font-scale)); }
+html[data-font] .text-sm { font-size: calc(0.875rem * var(--font-scale)); line-height: calc(1.25rem * var(--font-scale)); }
+html[data-font] .text-lg { font-size: calc(1.125rem * var(--font-scale)); line-height: calc(1.75rem * var(--font-scale)); }
+html[data-font] .text-xl { font-size: calc(1.25rem * var(--font-scale)); line-height: calc(1.75rem * var(--font-scale)); }
+

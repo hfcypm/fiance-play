@@ -24,7 +24,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{if(localStorage.getItem("terminal_theme")==="light"){document.documentElement.dataset.theme="light";document.documentElement.style.colorScheme="light";}}catch(e){}})();`,
+            __html: `(function(){try{if(localStorage.getItem("terminal_theme")==="light"){document.documentElement.dataset.theme="light";document.documentElement.style.colorScheme="light";}var f=localStorage.getItem("terminal_font_size");if(f==="sm"||f==="md"||f==="lg"||f==="xl"){document.documentElement.dataset.font=f;}}catch(e){}})();`,
           }}
         />
       </head>
