@@ -6,6 +6,10 @@ import { cn } from "@/lib/cn";
 import { fmtAgo } from "@/lib/format";
 import { Card, PageHeader, SectionHeader, SourceBadge, Badge, LiveGate } from "@/components/ui";
 import { useNewsFlash, useTopics, useEvents, useAnomalyAnalysis, useArticle, isoDate } from "@/lib/queries";
+import { proxyGet } from "@/lib/client";
+import { normalizeNewsFlash } from "@/lib/normalize";
+import { friendlyApiError } from "@/hooks/useLive";
+import type { NewsItem } from "@/lib/types";
 
 const TABS = [
   { key: "flash", label: "实时快讯", icon: Zap },
@@ -15,6 +19,18 @@ const TABS = [
 ] as const;
 
 type TabKey = (typeof TABS)[number]["key"];
+
+/** 快讯公开栏目（上游 tag_id） */
+const FLASH_CHANNELS = [
+  { id: 21103, label: "A股" },
+  { id: 34843, label: "公告" },
+  { id: 33775, label: "期货" },
+  { id: 21111, label: "异动" },
+  { id: 21105, label: "港股" },
+  { id: 21107, label: "美股" },
+] as const;
+
+const FLASH_PAGE_SIZE = 20;
 
 function sanitizeHtml(html: string): string {
   return html
@@ -38,13 +54,63 @@ export default function NewsPage() {
   const [tab, setTab] = React.useState<TabKey>("flash");
   const [begin, setBegin] = React.useState(() => isoDate(-7));
   const [end, setEnd] = React.useState(() => isoDate(0));
-  const flash = useNewsFlash(21103, { refreshMs: 15000 });
+  const [channel, setChannel] = React.useState<number>(21103);
+  const flash = useNewsFlash(channel, { refreshMs: 15000 });
+  // 通过 seq 游标向更早的历史快讯翻页，追加在首屏数据之后
+  const [older, setOlder] = React.useState<NewsItem[]>([]);
+  const [loadingMore, setLoadingMore] = React.useState(false);
+  const [moreError, setMoreError] = React.useState<string | null>(null);
+  const [hasMore, setHasMore] = React.useState(true);
   const topics = useTopics();
   const events = useEvents();
   const anomalies = useAnomalyAnalysis(begin, end, { enabled: tab === "anomaly" });
   const [seq, setSeq] = React.useState<string | null>(null);
   const article = useArticle(seq ?? "");
   const close = () => setSeq(null);
+
+  React.useEffect(() => {
+    setOlder([]);
+    setHasMore(true);
+    setMoreError(null);
+  }, [channel]);
+
+  const feed = React.useMemo(() => {
+    const map = new Map<string, NewsItem>();
+    for (const n of older) map.set(n.seq || n.id, n);
+    for (const n of flash.data) map.set(n.seq || n.id, n);
+    return Array.from(map.values()).sort((a, b) => b.time - a.time);
+  }, [flash.data, older]);
+
+  const loadMoreFlash = async () => {
+    if (loadingMore) return;
+    const cursor = feed.length ? feed[feed.length - 1].seq || "" : "";
+    if (!cursor) {
+      setHasMore(false);
+      return;
+    }
+    setLoadingMore(true);
+    setMoreError(null);
+    try {
+      const res = await proxyGet("/api/news/flash/list", { tag_id: channel, seq: cursor });
+      if (!res.ok) {
+        setMoreError(friendlyApiError(res.code, res.message));
+        return;
+      }
+      const page = normalizeNewsFlash(res.raw);
+      const known = new Set(feed.map((n) => n.seq || n.id));
+      const added = page.filter((n) => !known.has(n.seq || n.id));
+      if (!page.length || !added.length) {
+        setHasMore(false);
+        return;
+      }
+      setOlder((prev) => [...prev, ...added]);
+      if (page.length < FLASH_PAGE_SIZE) setHasMore(false);
+    } catch (e) {
+      setMoreError(e instanceof Error ? e.message : "加载更多失败，请重试");
+    } finally {
+      setLoadingMore(false);
+    }
+  };
 
   React.useEffect(() => {
     const t = new URLSearchParams(window.location.search).get("tab");
@@ -100,23 +166,64 @@ export default function NewsPage() {
       {tab === "flash" && (
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1.4fr_1fr]">
           <Card className="p-5">
-            <SectionHeader title="实时快讯" subtitle="点击快讯查看全文详情" icon={Zap} extra={flash.fresh ? <span className="tnum text-[11px] text-faint">{flash.data.length} 条</span> : undefined} />
-            <LiveGate state={flash} emptyCheck={(d) => d.length === 0} height={220}>
-              {(list) => (
-                <ul className="space-y-2">
-                  {list.slice(0, 25).map((n) => (
-                    <li key={n.id}>
-                      <button onClick={() => setSeq(n.id)} className="block w-full rounded-xl border border-line bg-white/[0.02] px-4 py-3 text-left transition-colors hover:border-accent/30">
-                        <div className="text-[13px] leading-snug text-white/90">{n.title}</div>
-                        {n.summary && n.summary !== n.title && <div className="mt-1 line-clamp-2 text-[11.5px] leading-relaxed text-mute">{n.summary}</div>}
-                        <div className="mt-1.5 flex items-center gap-2 text-[10.5px] text-faint">
-                          <Badge tone="accent" className="text-[9.5px]">{n.tag}</Badge>
-                          <span>{n.source}</span><span>·</span><span>{fmtAgo(n.time)}</span>
-                        </div>
+            <SectionHeader
+              title="实时快讯"
+              subtitle="点击快讯查看全文详情 · 支持向更早历史翻页"
+              icon={Zap}
+              extra={flash.fresh ? <span className="tnum text-[11px] text-faint">已加载 {feed.length} 条</span> : undefined}
+            />
+            <div className="mb-3 flex flex-wrap gap-1.5">
+              {FLASH_CHANNELS.map((c) => (
+                <button
+                  key={c.id}
+                  onClick={() => setChannel(c.id)}
+                  className={cn(
+                    "rounded-lg border px-2.5 py-1 text-[11.5px] transition-colors",
+                    channel === c.id
+                      ? "border-accent/40 bg-accent/12 text-accent"
+                      : "border-line text-mute hover:border-line-strong hover:text-white/85",
+                  )}
+                >
+                  {c.label}
+                </button>
+              ))}
+            </div>
+            <LiveGate state={flash} emptyCheck={(d) => d.length === 0} height={220} emptyTitle="当前栏目暂无快讯">
+              {() => (
+                <>
+                  <ul className="space-y-2">
+                    {feed.map((n) => (
+                      <li key={n.seq || n.id}>
+                        <button onClick={() => setSeq(n.id)} className="block w-full rounded-xl border border-line bg-white/[0.02] px-4 py-3 text-left transition-colors hover:border-accent/30">
+                          <div className="text-[13px] leading-snug text-white/90">{n.title}</div>
+                          {n.summary && n.summary !== n.title && <div className="mt-1 line-clamp-2 text-[11.5px] leading-relaxed text-mute">{n.summary}</div>}
+                          <div className="mt-1.5 flex items-center gap-2 text-[10.5px] text-faint">
+                            <Badge tone="accent" className="text-[9.5px]">{n.tag}</Badge>
+                            <span>{n.source}</span><span>·</span><span>{fmtAgo(n.time)}</span>
+                          </div>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                  <div className="mt-3 flex items-center justify-between gap-2 border-t border-line/60 pt-3">
+                    {moreError ? (
+                      <span className="text-[11.5px] text-up">{moreError}</span>
+                    ) : hasMore ? (
+                      <span className="text-[11px] text-faint">每次加载 20 条更早快讯</span>
+                    ) : (
+                      <span className="text-[11px] text-faint">已加载全部快讯</span>
+                    )}
+                    {hasMore && (
+                      <button
+                        onClick={loadMoreFlash}
+                        disabled={loadingMore}
+                        className="rounded-lg border border-line px-3 py-1.5 text-[11.5px] text-accent transition-colors hover:border-accent/40 disabled:opacity-50"
+                      >
+                        {loadingMore ? "努力加载中...." : "加载更多"}
                       </button>
-                    </li>
-                  ))}
-                </ul>
+                    )}
+                  </div>
+                </>
               )}
             </LiveGate>
           </Card>
