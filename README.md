@@ -66,8 +66,10 @@ npm run build && npm start   # 生产
 src/
   app/            # 页面、proxy/[...path] 代理路由与 api/stock-board 聚合路由
   components/     # ui（含 LiveGate）/ charts / tables / shell
-  hooks/          # useLive（含 fresh 标记与权限错误中文映射）、useWatchlist
+  hooks/          # useLive（含 fresh 标记与权限错误中文映射）、useTheme / useFontSize / useWatchlist
   lib/            # types / format / config / client / normalize / endpoints / queries
+docs/
+  ARCHITECTURE.md # 项目架构文档（分层设计、请求链路、模块职责、扩展指南）
 ```
 
 ## 免责
