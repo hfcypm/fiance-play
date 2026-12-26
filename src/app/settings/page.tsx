@@ -1,9 +1,9 @@
 "use client";
 
 import React from "react";
-import { Settings, KeyRound, ShieldCheck, Eye, EyeOff, Save, Check, Info, Globe, RefreshCw } from "lucide-react";
+import { KeyRound, ShieldCheck, Eye, EyeOff, Save, Check, Info, Globe, RefreshCw } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { Card, PageHeader, SectionHeader, SourceBadge, Badge } from "@/components/ui";
+import { Card, PageHeader, SectionHeader, Badge } from "@/components/ui";
 import { CLIENT_KEY_STORAGE, API_BASE } from "@/lib/config";
 
 export default function SettingsPage() {

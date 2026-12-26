@@ -1,11 +1,10 @@
 "use client";
 
 import React from "react";
-import { Boxes, ArrowRight, CalendarDays, Rocket } from "lucide-react";
+import { Boxes, CalendarDays, Rocket } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { Card, PageHeader, SectionHeader, Tabs, SourceBadge, Badge } from "@/components/ui";
-import { useIpoCalendar, useTradingCalendar, useFuturesCalendar } from "@/lib/queries";
-import * as M from "@/lib/mock";
+import { Card, PageHeader, SectionHeader, Tabs, SourceBadge } from "@/components/ui";
+import { useIpoCalendar, useTradingCalendar } from "@/lib/queries";
 
 type Market = "a_share";
 

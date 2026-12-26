@@ -3,12 +3,12 @@
 import React from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft, ArrowRight, ChevronRight, PieChart, TrendingUp, BarChart3, Users, Banknote, Wallet, Activity, Building2, CircleDollarSign } from "lucide-react";
+import { ArrowLeft, ChevronRight, PieChart, TrendingUp, BarChart3, Users, Banknote, Wallet, Activity, Building2, CircleDollarSign, Gauge, FlaskConical } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { fmtMoney, fmtPct, fmtNum } from "@/lib/format";
-import { Card, SectionHeader, KV, SourceBadge, Badge, ProgressBar } from "@/components/ui";
+import { Card, SectionHeader, KV, SourceBadge, Badge } from "@/components/ui";
 import { LineChart, Donut, BarList } from "@/components/charts";
-import { useFundProfile, useFundNav, useFundReturns, useFundHoldings, useFundAlloc, useFundIndustry, useFundHolders, useFundManagers, useFundDividends, useFundMarket, useFundKline, useFundFinancials, useFundDrawdowns, useFundNews } from "@/lib/queries";
+import { useFundProfile, useFundNav, useFundReturns, useFundHoldings, useFundAlloc, useFundIndustry, useFundHolders, useFundManagers, useFundDividends, useFundMarket, useFundKline, useFundFinancials, useFundDrawdowns, useFundNews, useFundDiagnostics, useFundBacktest, useFundBacktestIndicators } from "@/lib/queries";
 
 const TABS = [
   { key: "overview", label: "概况", icon: PieChart },
@@ -18,6 +18,7 @@ const TABS = [
   { key: "holders", label: "持有人", icon: Users },
   { key: "dividend", label: "分红", icon: Banknote },
   { key: "manager", label: "经理", icon: Building2 },
+  { key: "backtest", label: "回测", icon: FlaskConical },
 ] as const;
 
 type TabKey = (typeof TABS)[number]["key"];
@@ -41,6 +42,9 @@ export default function FundDetailPage() {
   const kline = useFundKline(code);
   const financials = useFundFinancials(code);
   const news = useFundNews(code);
+  const diagnostics = useFundDiagnostics(code);
+  const backtest = useFundBacktest(code);
+  const backtestIndicators = useFundBacktestIndicators();
 
   const p = prof.data;
   const q = market.data?.[0] ?? null;
@@ -263,6 +267,58 @@ export default function FundDetailPage() {
                   <div className="tnum mt-0.5 text-[14px] font-medium text-white/90">{f.value == null ? "--" : (f.unit === "%" ? `${f.value.toFixed(2)}%` : fmtMoney(f.value))}</div>
                 </div>
               ))}
+            </div>
+          </Card>
+          <Card className="p-5 lg:col-span-2">
+            <SectionHeader title="诊断评分" subtitle="择时 / 选股 / 风控" icon={Gauge} />
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              {(diagnostics.data as any[]).map((d: any, i: number) => (
+                <div key={i} className="rounded-xl border border-line bg-white/[0.02] p-3.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[12px] text-white/85">{d.name}</span>
+                    <span className="tnum text-[16px] font-bold text-accent">{d.value}<span className="text-[10px] text-faint">/100</span></span>
+                  </div>
+                  <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/5">
+                    <div className="h-full rounded-full bg-gradient-to-r from-accent to-accent-2" style={{ width: `${Math.min(100, d.value)}%` }} />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </Card>
+        </div>
+      )}
+
+      {tab === "backtest" && (
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1.4fr_1fr]">
+          <Card className="p-5">
+            <SectionHeader title="回测结果" subtitle="在线模拟 · 近一年买入" icon={FlaskConical} extra={<SourceBadge status={backtest.status} error={backtest.error} onRefresh={backtest.refresh} loading={backtest.loading} />} />
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {[
+                { l: "总收益率", v: backtest.data.total_return, fmt: (v?: number) => (v == null ? "--" : fmtPct(v)) },
+                { l: "年化收益", v: backtest.data.annual_return, fmt: (v?: number) => (v == null ? "--" : fmtPct(v)) },
+                { l: "最大回撤", v: backtest.data.max_drawdown, fmt: (v?: number) => (v == null ? "--" : fmtPct(v)) },
+                { l: "胜率", v: backtest.data.win_rate, fmt: (v?: number) => (v == null ? "--" : `${v.toFixed(1)}%`) },
+              ].map((x) => (
+                <div key={x.l} className="rounded-xl border border-line bg-white/[0.02] p-3">
+                  <div className="text-[10.5px] text-faint">{x.l}</div>
+                  <div className={cn("tnum mt-1 text-[17px] font-semibold", x.l === "最大回撤" ? "text-down" : "text-white/90")}>{x.fmt(x.v ?? 0)}</div>
+                </div>
+              ))}
+            </div>
+            <div className="mt-4 border-t border-line/60 pt-3 text-[11px] text-mute">
+              <span className="text-faint">可选指标：</span> {(backtestIndicators.data as any[]).map((i: any, idx: number) => <span key={idx} className="ml-1.5 inline-block rounded bg-white/5 px-2 py-0.5 text-[10.5px] text-mute">{i.indicator}</span>)}
+            </div>
+          </Card>
+          <Card className="p-5">
+            <SectionHeader title="最大回撤" subtitle="近一年" icon={Activity} />
+            <div className="space-y-2">
+              {drawdowns.data.slice(0, 6).map((r, i) => (
+                <div key={i} className="flex items-center justify-between rounded-lg border border-line bg-white/[0.02] px-3 py-2.5">
+                  <span className="text-[12px] text-white/85">{r.label}</span>
+                  <span className="tnum text-[12px] text-down">{fmtPct(r.value)}</span>
+                </div>
+              ))}
+              {drawdowns.data.length === 0 && <div className="py-8 text-center text-[12px] text-faint">暂无回撤数据</div>}
             </div>
           </Card>
         </div>

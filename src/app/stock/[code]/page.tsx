@@ -4,17 +4,16 @@ import React from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import {
-  ArrowLeft, ChevronRight, Gauge, LineChart as LineChartIcon, Shield, Wallet, TrendingUp,
+  ArrowLeft, ChevronRight, Gauge, LineChart as LineChartIcon, Shield, Wallet,
   Activity, Flame, FileText, BarChart3, ExternalLink,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { fmtMoney, fmtPct, fmtPrice, fmtVolume, fmtDateTime, fmtDate, dayMs } from "@/lib/format";
-import { Card, PageHeader, SectionHeader, ChangeText, Badge, SourceBadge, KV, ProgressBar } from "@/components/ui";
+import { fmtMoney, fmtPct, fmtPrice, fmtVolume, fmtTime } from "@/lib/format";
+import { Card, SectionHeader, ChangeText, Badge, SourceBadge, KV, ProgressBar } from "@/components/ui";
 import { CandleChart, LineChart, BarList } from "@/components/charts";
 import { QuoteTable, NewsList, WatchlistButton } from "@/components/tables";
-import { useStockDetail, useFinIndicators, useStatements, useHighFrequency } from "@/lib/queries";
+import { useStockDetail, useFinIndicators, useStatements, useHighFrequency, useHighFrequencyIntraday, useCapitalFlowHistorical } from "@/lib/queries";
 import * as M from "@/lib/mock";
-import * as N from "@/lib/normalize";
 import { useWatchlist } from "@/hooks/useWatchlist";
 import { useLive } from "@/hooks/useLive";
 import type { Quote } from "@/lib/types";
@@ -24,6 +23,7 @@ const TABS = [
   { key: "fund", label: "资金面", icon: Wallet },
   { key: "valuation", label: "估值", icon: Gauge },
   { key: "financials", label: "财报与指标", icon: BarChart3 },
+  { key: "highfreq", label: "高频", icon: Activity },
   { key: "notice", label: "公告", icon: FileText },
   { key: "event", label: "异动", icon: Flame },
 ] as const;
@@ -49,6 +49,9 @@ export default function StockPage() {
   const flows = flow.data ?? [];
   const indicators = useFinIndicators(code, "ttm");
   const statements = useStatements(code, "income-statements");
+  const highFreq = useHighFrequency(code);
+  const ticks = useHighFrequencyIntraday(code);
+  const flowHist = useCapitalFlowHistorical(code);
   const { codes: watchlist, toggle, has } = useWatchlist();
   const inWatch = has(code);
 
@@ -212,6 +215,17 @@ export default function StockPage() {
               <div className="flex justify-between text-[11px]"><span className="text-faint">主力净流入</span><span className={cn("tnum", (flows[flows.length - 1]?.main ?? 0) >= 0 ? "text-up" : "text-down")}>{fmtMoney(flows[flows.length - 1]?.main ?? 0)}</span></div>
               <div className="flex justify-between text-[11px]"><span className="text-faint">主力占比</span><span className="tnum text-white/85">{(((flows[flows.length - 1]?.mainPct ?? 0))).toFixed(2)}%</span></div>
             </div>
+            <div className="mt-3 border-t border-line/60 pt-3 text-[10.5px] text-faint">
+              <div className="flex items-center justify-between"><span>历史主力净流入</span><span className="tnum">{flowHist.data.length} 天</span></div>
+              {flowHist.data.length > 0 && (
+                <LineChart
+                  series={[{ name: "主力", color: "#10b981", data: flowHist.data.map((f) => ({ time: f.time, value: f.main })), fill: true }]}
+                  height={120}
+                  showLegend={false}
+                  yFmt={(v) => (Math.abs(v) >= 1e8 ? `${(v / 1e8).toFixed(1)}亿` : `${(v / 1e4).toFixed(0)}万`)}
+                />
+              )}
+            </div>
           </Card>
         </div>
       )}
@@ -284,6 +298,29 @@ export default function StockPage() {
         </div>
       )}
 
+      {/* 高频 */}
+      {tab === "highfreq" && (
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <Card className="p-5">
+            <SectionHeader title="高频历史 (日线)" subtitle="最近 30 日高频汇总" icon={Activity} extra={<SourceBadge status={highFreq.status} error={highFreq.error} onRefresh={highFreq.refresh} loading={highFreq.loading} />} />
+            <CandleChart candles={highFreq.data} height={300} showVolume={false} />
+          </Card>
+          <Card className="p-5">
+            <SectionHeader title="1 分钟分时" subtitle="当前交易日" icon={Activity} extra={<SourceBadge status={ticks.status} error={ticks.error} onRefresh={ticks.refresh} loading={ticks.loading} />} />
+            {ticks.data.length ? (
+              <LineChart
+                series={[{ name: "价格", color: "#22d3ee", data: ticks.data.map((t) => ({ time: t.time, value: t.price })), fill: true }]}
+                height={300}
+                yFmt={(v) => fmtPrice(v)}
+                xFmt={(t) => fmtTime(t)}
+              />
+            ) : (
+              <div className="py-12 text-center text-[12px] text-faint">分时数据暂不可用</div>
+            )}
+          </Card>
+        </div>
+      )}
+
       {/* 公告 */}
       {tab === "notice" && (
         <Card className="p-5">
@@ -322,6 +359,21 @@ export default function StockPage() {
                   </div>
                 </div>
               ))}
+            </div>
+          </Card>
+          <Card className="p-5">
+            <SectionHeader title="机构席位" subtitle="龙虎榜机构隔日数据" icon={Shield} />
+            <div className="space-y-2">
+              {detail.institution.data.slice(0, 6).map((row, i) => (
+                <div key={i} className="flex items-center justify-between gap-3 rounded-lg border border-line bg-white/[0.02] px-3 py-2">
+                  <div className="min-w-0">
+                    <div className="truncate text-[12px] text-white/85">{row.name || "--"}</div>
+                    <div className="text-[10px] text-faint">{row.boardType || "龙虎榜"} · {row.tradeDate || ""}</div>
+                  </div>
+                  <span className={cn("tnum shrink-0 text-[11.5px]", (row.netBuy ?? 0) >= 0 ? "text-up" : "text-down")}>{fmtMoney(row.netBuy ?? 0)}</span>
+                </div>
+              ))}
+              {detail.institution.data.length === 0 && <div className="py-8 text-center text-[12px] text-faint">暂无机构数据</div>}
             </div>
           </Card>
           <Card className="p-5">

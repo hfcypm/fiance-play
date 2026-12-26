@@ -1,23 +1,11 @@
 "use client";
 
 import React from "react";
-import { Database, Search, Copy, Check, ChevronRight, ChevronDown, ExternalLink, Server, ShieldCheck, KeyRound, Zap, Info } from "lucide-react";
+import { Database, Search, Copy, Check, ChevronRight, Server, ShieldCheck, KeyRound, Zap, Info } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { Card, PageHeader, SectionHeader, Badge, Tabs } from "@/components/ui";
+import { Card, PageHeader, SectionHeader, Badge } from "@/components/ui";
 import { ENDPOINTS, DOMAINS, type EndpointInfo } from "@/lib/endpoints";
 import { proxyGet } from "@/lib/client";
-
-const ICONS: Record<string, React.ElementType> = {
-  LineChart: Database,
-  PieChart: Database,
-  CandlestickChart: Database,
-  BarChart3: Database,
-  Search: Database,
-  Newspaper: Database,
-  Activity: Database,
-  Rocket: Database,
-  Database,
-};
 
 function EndpointRow({ ep, selected, onSelect }: { ep: EndpointInfo; selected: boolean; onSelect: () => void }) {
   return (

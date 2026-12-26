@@ -4,7 +4,7 @@ import React from "react";
 import { Search, LineChart, SlidersHorizontal, Star } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { fmtPrice, fmtPct } from "@/lib/format";
-import { Card, PageHeader, SectionHeader, SourceBadge, Tabs, Empty } from "@/components/ui";
+import { Card, PageHeader, SectionHeader, SourceBadge, Empty } from "@/components/ui";
 import { QuoteTable, WatchlistButton } from "@/components/tables";
 import { useStockQuotes } from "@/lib/queries";
 import * as M from "@/lib/mock";
@@ -23,9 +23,6 @@ export default function MarketPage() {
   const rows = React.useMemo(() => {
     const needle = q.trim().toLowerCase();
     return all.filter((r) => {
-      if (industry !== "all" && !M.STOCKS.find((s) => s.code === r.thscode)?.industry.includes(industry)) {
-        // 仅当 mock 命中行业时过滤；真实数据保留
-      }
       if (industry !== "all") {
         const seed = M.STOCKS.find((s) => s.code === r.thscode);
         if (seed && seed.industry !== industry) return false;

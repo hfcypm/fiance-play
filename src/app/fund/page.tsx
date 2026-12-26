@@ -2,13 +2,13 @@
 
 import React from "react";
 import Link from "next/link";
-import { PieChart, Search, Building2, ArrowRight, TrendingUp, BadgeCheck } from "lucide-react";
+import { PieChart, Search, Building2, ArrowRight, TrendingUp, BadgeCheck, Gauge } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { fmtMoney, fmtPct, fmtNum } from "@/lib/format";
+import { fmtPct } from "@/lib/format";
 import { Card, PageHeader, SectionHeader, Tabs, SourceBadge } from "@/components/ui";
 import { FundCard } from "@/components/tables";
 import { LineChart, Donut } from "@/components/charts";
-import { useFundProfile, useFundReturns, useFundHoldings, useFundNav, useFundMarket, useFundKline, useFundAlloc, useFundOfferings, useEtfFlow } from "@/lib/queries";
+import { useFundProfile, useFundReturns, useFundHoldings, useFundNav, useFundOfferings, useEtfFlow, useFundQuota } from "@/lib/queries";
 import * as M from "@/lib/mock";
 import type { FundProfile } from "@/lib/types";
 
@@ -35,6 +35,7 @@ export default function FundPage() {
   const holdings = useFundHoldings(profileCode);
   const etfFlow = useEtfFlow();
   const offerings = useFundOfferings(status);
+  const quota = useFundQuota("list");
   const navData = nav.data ?? [];
 
   return (
@@ -108,6 +109,20 @@ export default function FundPage() {
           </div>
         </Card>
       </div>
+
+      {/* QDII 额度 */}
+      <Card className="p-5">
+        <SectionHeader title="QDII 额度" subtitle="可开放额度 / 已使用额度" icon={Gauge} />
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          {(Array.isArray(quota.data) ? quota.data : []).slice(0, 3).map((x: any, i: number) => (
+            <div key={x.label ?? i} className="rounded-xl border border-line bg-white/[0.02] p-3.5">
+              <div className="text-[10.5px] text-faint">{x.label ?? "--"}</div>
+              <div className="tnum mt-1 text-[17px] font-semibold text-white/90">{x.value ?? "--"}</div>
+            </div>
+          ))}
+        </div>
+        <p className="mt-3 text-[10.5px] text-faint">数据来源：/fund/quota/list · 演示口径</p>
+      </Card>
 
       {/* ETF 资金流 + 申赎 */}
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1fr_1fr]">

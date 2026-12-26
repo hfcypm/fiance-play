@@ -2,12 +2,12 @@
 
 import React from "react";
 import Link from "next/link";
-import { Activity, Search, ArrowRight, TrendingUp } from "lucide-react";
+import { Activity, Search, ArrowRight } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { fmtPct, fmtPrice } from "@/lib/format";
-import { Card, PageHeader, SectionHeader, SourceBadge, Tabs } from "@/components/ui";
+import { Card, PageHeader, SourceBadge, Tabs } from "@/components/ui";
 import { LineChart } from "@/components/charts";
-import { useOptionsVarieties, useOptionsContracts, useOptionsKline } from "@/lib/queries";
+import { useOptionsVarieties, useOptionsContracts } from "@/lib/queries";
 
 type Exchange = "all" | "SSE" | "CFFEX";
 
