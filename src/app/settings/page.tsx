@@ -3,6 +3,7 @@
 import React from "react";
 import { KeyRound, ShieldCheck, Eye, EyeOff, Save, Check, Info, Globe, RefreshCw, Activity, Sun, Moon, Palette, Type } from "lucide-react";
 import { Card, PageHeader, SectionHeader, Badge } from "@/components/ui";
+import { useQueryClient } from "@tanstack/react-query";
 import { CLIENT_KEY_STORAGE } from "@/lib/config";
 import { proxyGet } from "@/lib/client";
 import { friendlyApiError } from "@/hooks/useLive";
@@ -12,6 +13,7 @@ import { useFontSize, FONT_SIZE_OPTIONS } from "@/hooks/useFontSize";
 type ConnState = { state: "idle" | "ok" | "fail"; ms: number | null; message: string };
 
 export default function SettingsPage() {
+  const cache = useQueryClient();
   const [key, setKey] = React.useState("");
   const [show, setShow] = React.useState(false);
   const [saved, setSaved] = React.useState(false);
@@ -23,7 +25,7 @@ export default function SettingsPage() {
 
   React.useEffect(() => {
     try {
-      const savedKey = window.localStorage.getItem(CLIENT_KEY_STORAGE);
+      const savedKey = window.sessionStorage.getItem(CLIENT_KEY_STORAGE);
       if (savedKey) {
         setKey(savedKey);
         setHasLocalOverride(true);
@@ -56,12 +58,14 @@ export default function SettingsPage() {
 
   const save = () => {
     try {
-      if (key.trim()) window.localStorage.setItem(CLIENT_KEY_STORAGE, key.trim());
-      else window.localStorage.removeItem(CLIENT_KEY_STORAGE);
+      if (key.trim()) window.sessionStorage.setItem(CLIENT_KEY_STORAGE, key.trim());
+      else window.sessionStorage.removeItem(CLIENT_KEY_STORAGE);
       setHasLocalOverride(Boolean(key.trim()));
     } catch {
-      /* ignore */
+      setConn({ state: "fail", ms: null, message: "浏览器不允许保存会话密钥" });
+      return;
     }
+    void cache.resetQueries();
     setSaved(true);
     setTimeout(() => setSaved(false), 1500);
     setTimeout(() => check(), 50);
@@ -69,10 +73,12 @@ export default function SettingsPage() {
 
   const clear = () => {
     try {
-      window.localStorage.removeItem(CLIENT_KEY_STORAGE);
+      window.sessionStorage.removeItem(CLIENT_KEY_STORAGE);
     } catch {
-      /* ignore */
+      setConn({ state: "fail", ms: null, message: "浏览器未允许清除密钥" });
+      return;
     }
+    void cache.resetQueries();
     setKey("");
     setHasLocalOverride(false);
     setTimeout(() => check(), 50);
@@ -117,11 +123,11 @@ export default function SettingsPage() {
             </button>
           </div>
           <button onClick={clear} className="mt-2.5 flex items-center gap-1 text-[11px] text-mute hover:text-up">
-            <RefreshCw size={11} /> 清除本地键
+            <RefreshCw size={11} /> 清除会话键
           </button>
           <div className="mt-4 flex items-start gap-2 rounded-xl border border-gold/20 bg-gold/5 px-3.5 py-3 text-[11px] leading-relaxed text-gold">
             <Info size={13} className="mt-0.5 shrink-0" />
-            本地键仅保存在当前浏览器 localStorage，经本地服务端代理转发；保存或清除后会自动重新测试连通性。
+            本地键仅保存在当前标签页，关闭标签页后失效。旧版持久化密钥不再读取，请重新输入；可在浏览器中移除旧版保存的密钥。
           </div>
         </Card>
 
@@ -237,7 +243,7 @@ export default function SettingsPage() {
       <Card className="p-5">
         <SectionHeader title="权限边界说明" icon={Activity} />
         <p className="text-[12px] leading-relaxed text-mute">
-          当前 API Key 对官方 127 个端点中的 <strong className="text-white/85">114 个</strong>具备访问权限；其余 <strong className="text-gold">13 个</strong>接口（A 股资金流、筹码形态、ETF 净流入、期货基本面指标、高频行情、指数资金流、新上概念、事件库、成交额预测）在上游被标注为「AI 客户端专用数据」，使用任何请求参数均返回 <code className="font-mono text-gold">code: 2004</code>。本站已在对应页面如实展示权限原因，不使用模拟数据替代。
+          接口目录历史记录：基准 Key 对官方 127 个端点中的 <strong className="text-white/85">114 个</strong>具备访问权限；其余 <strong className="text-gold">13 个</strong>接口（A 股资金流、筹码形态、ETF 净流入、期货基本面指标、高频行情、指数资金流、新上概念、事件库、成交额预测）在上游被标注为「AI 客户端专用数据」，实际权限以本次请求为准，未授权时返回 <code className="font-mono text-gold">code: 2004</code>。本站已在对应页面如实展示权限原因，不使用模拟数据替代。
         </p>
       </Card>
 
@@ -245,7 +251,7 @@ export default function SettingsPage() {
         <SectionHeader title="隐私与安全" icon={ShieldCheck} />
         <ul className="space-y-2 text-[12px] leading-relaxed text-mute">
           <li>· 密钥写入 <code className="rounded bg-white/5 px-1.5 py-0.5 font-mono text-[10.5px] text-accent">.env.local</code>，已被 <code className="rounded bg-white/5 px-1.5 py-0.5 font-mono text-[10.5px] text-accent">.gitignore</code> 忽略，不会提交到仓库。</li>
-          <li>· 本地键保存在浏览器 localStorage（键名 <code className="rounded bg-white/5 px-1.5 py-0.5 font-mono text-[10.5px] text-accent">finance_api_key</code>），不随页面产物分发。</li>
+          <li>· 覆盖键仅保存在当前标签页 sessionStorage（键名 <code className="rounded bg-white/5 px-1.5 py-0.5 font-mono text-[10.5px] text-accent">finance_api_key</code>），不随页面产物分发。</li>
           <li>· 浏览器侧的所有 API 请求都由 Next.js 服务端代理转发，浏览器不直连上游。</li>
           <li>· 生产部署请使用 <strong className="text-white/85">FINANCE_API_KEY</strong> 环境变量；不要把密钥写入代码、仓库或文档。</li>
         </ul>

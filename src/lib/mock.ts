@@ -1,4 +1,4 @@
-// 演示数据：当真实 API 不可达时，保证界面完整可用。
+// 历史演示数据，仅用于离线开发，不接入生产请求链路。
 // 所有数据由确定性伪随机生成，刷新与刷新之间保持一致。
 import type {
   Quote, Candle, FlowPoint, PoolRow, LimitStats, DragonTigerRow, HotRow,
@@ -81,7 +81,7 @@ const findSeed = (code: string): StockSeed => {
 };
 
 /** 生成单只标的的最新行情视图 */
-export function mockQuote(code: string, drift = 0): Quote {
+export function mockQuote(code: string, drift = 0): Quote & { last: number; prevClose: number; change: number; changePct: number } {
   const s = findSeed(code);
   const r = rng(s.code);
   const changePct = (r() - 0.48) * 8 + drift;

@@ -55,14 +55,14 @@ export default function IndexDetailPage() {
               <h1 className="text-[22px] font-bold tracking-tight text-white">{name}</h1>
               <div className="tnum mt-1 text-[11.5px] text-faint">{code} · 指数</div>
             </div>
-            <SourceBadge status={quote.status} error={quote.error} onRefresh={quote.refresh} loading={quote.loading} />
+            <SourceBadge status={quote.status} error={quote.error} updatedAt={quote.updatedAt} onRefresh={quote.refresh} loading={quote.loading} />
           </div>
           {q ? (
             <>
               <div className="mt-3 flex flex-wrap items-end gap-3">
                 <div className="tnum text-[38px] font-bold leading-none text-white">{fmtPrice(q.last)}</div>
                 <div className={cn("tnum pb-1 text-[15px] font-semibold", up ? "text-up" : "text-down")}>
-                  {`${q.change > 0 ? "+" : ""}${fmtPrice(q.change)} · ${fmtPct(q.changePct)}`}
+                  {`${(q.change ?? 0) > 0 ? "+" : ""}${fmtPrice(q.change)} · ${fmtPct(q.changePct)}`}
                 </div>
               </div>
               <div className="mt-4 grid grid-cols-4 gap-2 border-t border-line/70 pt-3 text-[11px] sm:grid-cols-6">
@@ -70,8 +70,8 @@ export default function IndexDetailPage() {
                   { l: "今开", v: q.open ? fmtPrice(q.open) : "--" },
                   { l: "最高", v: q.high ? fmtPrice(q.high) : "--" },
                   { l: "最低", v: q.low ? fmtPrice(q.low) : "--" },
-                  { l: "成交量", v: q.volume ? fmtVolume(q.volume) : "--" },
-                  { l: "成交额", v: q.amount ? fmtMoney(q.amount) : "--" },
+                  { l: "成交量", v: q.volume != null ? fmtVolume(q.volume) : "--" },
+                  { l: "成交额", v: q.amount != null ? fmtMoney(q.amount) : "--" },
                   { l: "振幅", v: q.amplitude ? `${q.amplitude.toFixed(2)}%` : "--" },
                 ].map((x) => (
                   <div key={x.l}>
@@ -89,14 +89,14 @@ export default function IndexDetailPage() {
           <Card className="p-4">
             <SectionHeader title="指数摘要" icon={BarChart3} />
             <KV k="最新" v={q ? fmtPrice(q.last) : "--"} />
-            <KV k="涨跌额" v={q ? (q.change > 0 ? "+" : "") + fmtPrice(q.change) : "--"} />
+            <KV k="涨跌额" v={q ? ((q.change ?? 0) > 0 ? "+" : "") + fmtPrice(q.change) : "--"} />
             <KV k="涨跌幅" v={q ? fmtPct(q.changePct) : "--"} />
             <KV k="市盈率 (TTM)" v={q?.pe ? q.pe.toFixed(2) : "--"} />
             <KV k="市净率" v={q?.pb ? q.pb.toFixed(2) : "--"} />
-            {q && q.high > q.low && (
+            {q && q.last != null && q.high != null && q.low != null && q.high > q.low && (
               <div className="mt-3">
                 <div className="mb-1 flex justify-between text-[10.5px] text-faint"><span>当日区间位置</span></div>
-                <ProgressBar value={((q.last - q.low) / (q.high - q.low || 1)) * 100} tone="accent" />
+                <ProgressBar value={((q.last - q.low) / (q.high - q.low)) * 100} tone="accent" />
                 <div className="mt-1 flex justify-between text-[9.5px] text-faint"><span>{fmtPrice(q.low)}</span><span>{fmtPrice(q.high)}</span></div>
               </div>
             )}
@@ -119,7 +119,7 @@ export default function IndexDetailPage() {
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1.5fr_1fr]">
         <Card className="p-4">
-          <SectionHeader title="指数走势" subtitle="近一年日 K 线" icon={BarChart3} extra={<SourceBadge status={kline.status} error={kline.error} onRefresh={kline.refresh} loading={kline.loading} />} />
+          <SectionHeader title="指数走势" subtitle="近一年日 K 线" icon={BarChart3} extra={<SourceBadge status={kline.status} error={kline.error} updatedAt={kline.updatedAt} onRefresh={kline.refresh} loading={kline.loading} />} />
           <LiveGate state={kline} height={340}>
             {(candles) => <CandleChart candles={candles} height={340} showVolume />}
           </LiveGate>
@@ -140,7 +140,7 @@ export default function IndexDetailPage() {
             <span className="tnum text-[11px] text-faint">{constituentsRaw.data.length} 只</span>
             {constQuotes.loading && <span className="text-[11px] text-faint">行情刷新中…</span>}
           </div>
-          <SourceBadge status={constituentsRaw.status} error={constituentsRaw.error} onRefresh={constituentsRaw.refresh} loading={constituentsRaw.loading} />
+          <SourceBadge status={constituentsRaw.status} error={constituentsRaw.error} updatedAt={constituentsRaw.updatedAt} onRefresh={constituentsRaw.refresh} loading={constituentsRaw.loading} />
         </div>
         <LiveGate state={constituentsRaw} emptyCheck={(d) => d.length === 0} height={220} emptyTitle="该指数暂未返回成分股列表" emptyHint="部分特色 / 统计类指数（如昨日成交前十）可能由指数编制规则动态计算，上游不直接提供成分股清单。">
           {() => (

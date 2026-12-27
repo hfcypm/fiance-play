@@ -371,7 +371,8 @@ export function Donut({
   const total = items.reduce((a, b) => a + Math.abs(b.value), 0) || 1;
   const r = (size - thickness) / 2;
   const c = 2 * Math.PI * r;
-  let acc = 0;
+  const offsets = [0];
+  for (const item of items) offsets.push(offsets[offsets.length - 1] + Math.abs(item.value) / total);
   const palette = ["#22d3ee", "#818cf8", "#f5a623", "#f43f5e", "#10b981", "#a78bfa", "#38bdf8", "#fb7185"];
   return (
     <div className="flex items-center gap-4">
@@ -380,8 +381,7 @@ export function Donut({
         {items.map((it, i) => {
           const frac = Math.abs(it.value) / total;
           const dash = frac * c;
-          const offset = -acc * c;
-          acc += frac;
+          const offset = -offsets[i] * c;
           return (
             <circle
               key={i}

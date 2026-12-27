@@ -49,11 +49,12 @@ function RadialGauge({ value, size = 132, label }: { value: number; size?: numbe
 function IndexHero({ code, name, icon: Icon, quote }: { code: string; name: string; icon: LucideIcon; quote?: Quote }) {
   const kline = useLive<Candle[]>(
     "/api/a-share-index/prices/historical",
-    { thscode: code, interval: "1d", start: Date.now() - 120 * 86400_000, end: Date.now() },
+    { thscode: code, interval: "1d" },
     [],
     N.normalizeKline,
+    { rangeDays: 120 },
   );
-  const q = quote && quote.last > 0 ? quote : undefined;
+  const q = quote && quote.last != null ? quote : undefined;
   const closes = kline.data.map((c) => c.close);
   const up = (q?.changePct ?? 0) >= 0;
   return (
@@ -72,7 +73,7 @@ function IndexHero({ code, name, icon: Icon, quote }: { code: string; name: stri
               {q ? (
                 <>
                   <ChangeText value={q.changePct} className="text-[12.5px] font-semibold" />
-                  <span className={cn("tnum text-[11px]", up ? "text-up" : "text-down")}>{q.change > 0 ? "+" : ""}{fmtPrice(q.change)}</span>
+                  <span className={cn("tnum text-[11px]", up ? "text-up" : "text-down")}>{(q.change ?? 0) > 0 ? "+" : ""}{fmtPrice(q.change)}</span>
                 </>
               ) : (
                 <span className="text-[11px] text-faint">努力加载中....</span>
@@ -86,7 +87,7 @@ function IndexHero({ code, name, icon: Icon, quote }: { code: string; name: stri
         <div className="mt-3 grid grid-cols-3 gap-2 border-t border-line/70 pt-2.5 text-[10px]">
           <div><div className="text-faint">最高</div><div className="tnum mt-0.5 text-up">{q ? fmtPrice(q.high) : "--"}</div></div>
           <div><div className="text-faint">最低</div><div className="tnum mt-0.5 text-down">{q ? fmtPrice(q.low) : "--"}</div></div>
-          <div><div className="text-faint">成交额</div><div className="tnum mt-0.5 text-white/80">{q && q.amount ? fmtMoney(q.amount) : "--"}</div></div>
+          <div><div className="text-faint">成交额</div><div className="tnum mt-0.5 text-white/80">{q && q.amount != null ? fmtMoney(q.amount) : "--"}</div></div>
         </div>
       </Card>
     </Link>
@@ -100,7 +101,7 @@ function SentimentPanel() {
   const limitDown = Q.useLimitDownPool(Q.dateToShanghaiMs(latestDay));
   return (
     <Card className="flex h-full flex-col p-5">
-      <SectionHeader title="市场情绪" subtitle={`涨停强度与连板结构 · ${latestDay}`} icon={Gauge} extra={<SourceBadge status={stats.status} error={stats.error} onRefresh={stats.refresh} loading={stats.loading} />} />
+      <SectionHeader title="市场情绪" subtitle={`涨停强度与连板结构 · ${latestDay}`} icon={Gauge} extra={<SourceBadge status={stats.status} error={stats.error} updatedAt={stats.updatedAt} onRefresh={stats.refresh} loading={stats.loading} />} />
       <LiveGate state={stats} height={250}>
         {(s) => (
           <>
@@ -148,21 +149,19 @@ function SentimentPanel() {
 }
 
 function WidthPanel() {
-  const mkt = Q.useFullMarketQuotes();
-  const up = mkt.data.filter((q) => q.changePct > 0).length;
-  const down = mkt.data.filter((q) => q.changePct < 0).length;
-  const flat = Math.max(0, mkt.data.length - up - down);
+  const mkt = Q.useMarketBreadth();
+  const { up, down, flat, unavailable } = mkt.data;
   const total = up + down + flat;
   const ratio = total ? (up / total) * 100 : 0;
   return (
     <Card className="flex h-full flex-col p-5">
-      <SectionHeader title="涨跌分布" subtitle="全市场 A 股实时宽度" icon={BarChart3} extra={<SourceBadge status={mkt.status} error={mkt.error} onRefresh={mkt.refresh} loading={mkt.loading} />} />
-      <LiveGate state={mkt} height={220} emptyCheck={(d) => d.length === 0}>
+      <SectionHeader title="涨跌分布" subtitle="全市场 A 股 · 按有效报价计算" icon={BarChart3} extra={<SourceBadge status={mkt.status} updatedAt={mkt.data.fetchedAt || mkt.updatedAt} error={mkt.error} onRefresh={mkt.refresh} loading={mkt.loading} />} />
+      <LiveGate state={mkt} height={220} emptyCheck={(d) => d.total === 0}>
         {() => (
           <>
             <div className="flex justify-center py-1">
               <Donut
-                centerValue={`${ratio.toFixed(0)}%`}
+                centerValue={total ? `${ratio.toFixed(0)}%` : "--"}
                 centerLabel="上涨占比"
                 items={[
                   { name: "上涨", value: up, color: "#f43f5e" },
@@ -175,8 +174,9 @@ function WidthPanel() {
               {[
                 { l: "上涨家数", v: `${up}`, c: "text-up" },
                 { l: "下跌家数", v: `${down}`, c: "text-down" },
-                { l: "平盘 / 停牌", v: `${flat}`, c: "text-mute" },
-                { l: "统计样本", v: `${total} 只`, c: "text-accent" },
+                { l: "平盘家数", v: `${flat}`, c: "text-mute" },
+                { l: "无有效报价", v: `${unavailable} 只`, c: "text-mute" },
+                { l: "有效样本 / 总数", v: `${total} / ${mkt.data.total} 只`, c: "text-accent" },
               ].map((x) => (
                 <div key={x.l} className="flex justify-between"><span className="text-faint">{x.l}</span><span className={cn("tnum", x.c)}>{x.v}</span></div>
               ))}
@@ -192,7 +192,7 @@ function PredictionPanel() {
   const p = Q.useTurnoverPrediction();
   return (
     <Card className="flex h-full flex-col p-5">
-      <SectionHeader title="成交额预测" subtitle="上游 AI 客户端专用数据" icon={Activity} extra={<SourceBadge status={p.status} error={p.error} onRefresh={p.refresh} loading={p.loading} />} />
+      <SectionHeader title="成交额预测" subtitle="上游 AI 客户端专用数据" icon={Activity} extra={<SourceBadge status={p.status} error={p.error} updatedAt={p.updatedAt} onRefresh={p.refresh} loading={p.loading} />} />
       <LiveGate state={p} height={200}>
         {(list) => {
           const last = list[list.length - 1];
@@ -229,7 +229,7 @@ export default function DashboardPage() {
 
   const hotRows = React.useMemo(() => N.mergeHotQuotes(hot.data, hotQuotes.data), [hot.data, hotQuotes.data]);
   const topConcepts = React.useMemo(
-    () => catalog.data.filter((c) => c.last > 0).slice().sort((a, b) => b.changePct - a.changePct).slice(0, 8),
+    () => catalog.data.filter((c) => c.last != null && c.changePct != null).slice().sort((a, b) => (b.changePct ?? 0) - (a.changePct ?? 0)).slice(0, 8),
     [catalog.data],
   );
 
@@ -248,7 +248,7 @@ export default function DashboardPage() {
             A 股、指数、涨跌停、资金与资讯的一体化终端视图 · 交易日 {latestDay}
           </p>
         </div>
-        <SourceBadge status={index.status} error={index.error} onRefresh={index.refresh} loading={index.loading} />
+        <SourceBadge status={index.status} error={index.error} updatedAt={index.updatedAt} onRefresh={index.refresh} loading={index.loading} />
       </div>
 
       {/* 指数英雄区 */}
@@ -353,7 +353,7 @@ export default function DashboardPage() {
                         <span className="truncate">{c.name}</span>
                         <span className="tnum text-[10px] text-faint">{c.ticker}</span>
                       </span>
-                      <span className={cn("tnum shrink-0 text-[12px]", c.changePct >= 0 ? "text-up" : "text-down")}>{fmtPct(c.changePct)}</span>
+                      <span className={cn("tnum shrink-0 text-[12px]", (c.changePct ?? 0) >= 0 ? "text-up" : "text-down")}>{fmtPct(c.changePct)}</span>
                     </Link>
                   ))}
                 </div>

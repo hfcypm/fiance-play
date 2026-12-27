@@ -29,7 +29,7 @@ export default function HkPage() {
         breadcrumb={[{ label: "港股新股" }]}
         title="港股新股"
         subtitle="港股 IPO · 认购与待上市安排 · 发行费用详情 · 递表记录"
-        extra={<SourceBadge status={ipo.status} error={ipo.error} onRefresh={ipo.refresh} loading={ipo.loading} />}
+        extra={<SourceBadge status={ipo.status} error={ipo.error} updatedAt={ipo.updatedAt} onRefresh={ipo.refresh} loading={ipo.loading} />}
       />
 
       <Tabs
@@ -76,7 +76,7 @@ export default function HkPage() {
 
         <div className="space-y-4">
           <Card className="p-5">
-            <SectionHeader title="发行详情" subtitle={selectedRow?.name || "点击左侧新股查看发行要素"} icon={Rocket} extra={selectedIssue ? <SourceBadge status={issueDetail.status} error={issueDetail.error} onRefresh={issueDetail.refresh} loading={issueDetail.loading} /> : undefined} />
+            <SectionHeader title="发行详情" subtitle={selectedRow?.name || "点击左侧新股查看发行要素"} icon={Rocket} extra={selectedIssue ? <SourceBadge status={issueDetail.status} error={issueDetail.error} updatedAt={issueDetail.updatedAt} onRefresh={issueDetail.refresh} loading={issueDetail.loading} /> : undefined} />
             {selectedIssue ? (
               <LiveGate state={issueDetail} height={160}>
                 {(d) => {

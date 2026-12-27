@@ -4,7 +4,7 @@ import React from "react";
 import Link from "next/link";
 import { ArrowDown, ArrowUp, ArrowUpDown, Star, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { fmtMoney, fmtNum, fmtPct, fmtPrice, fmtVolume } from "@/lib/format";
+import { fmtDateTime, fmtMoney, fmtNum, fmtPct, fmtPrice, fmtVolume } from "@/lib/format";
 import { Badge, ChangeText, Empty } from "./ui";
 import type { Quote, PoolRow, HotRow, DragonTigerRow, NewsItem, FundProfile, OfferingRow } from "@/lib/types";
 import { useWatchlist } from "@/hooks/useWatchlist";
@@ -39,6 +39,7 @@ function useSorted<T>(rows: T[], defaultKey: string, defaultDir: "asc" | "desc" 
     arr.sort((a: any, b: any) => {
       const av = a[key];
       const bv = b[key];
+      if (av == null || bv == null) return av == null ? (bv == null ? 0 : 1) : -1;
       const an = typeof av === "number" ? av : parseFloat(String(av ?? ""));
       const bn = typeof bv === "number" ? bv : parseFloat(String(bv ?? ""));
       if (Number.isFinite(an) && Number.isFinite(bn)) return dir === "asc" ? an - bn : bn - an;
@@ -147,7 +148,7 @@ export function QuoteTable({
               <td className={cn(cellCls, "text-left")}><StockCell q={q} showStar={showStar} /></td>
               <td className={cn(cellCls, "tnum text-white/90")}>{fmtPrice(q.last)}</td>
               <td className={cellCls}><ChangeText value={q.changePct} /></td>
-              <td className={cn(cellCls, "tnum", q.change >= 0 ? "text-up" : q.change < 0 ? "text-down" : "text-flat")}>{q.change > 0 ? "+" : ""}{fmtPrice(q.change)}</td>
+              <td className={cn(cellCls, "tnum", (q.change ?? 0) > 0 ? "text-up" : (q.change ?? 0) < 0 ? "text-down" : "text-flat")}>{(q.change ?? 0) > 0 ? "+" : ""}{fmtPrice(q.change)}</td>
               <td className={cn(cellCls, "tnum text-mute")}>{fmtMoney(q.amount)}</td>
               <td className={cn(cellCls, "tnum text-mute")}>{fmtPct(q.turnover)}</td>
               <td className={cn(cellCls, "tnum text-mute")}>{q.pe == null ? "--" : fmtNum(q.pe)}</td>
@@ -298,7 +299,7 @@ export function NewsList({ items, showTag = true, dense = false }: { items: News
                 {showTag && <Badge tone="accent" className="text-[9.5px]">{n.tag}</Badge>}
                 <span>{n.source}</span>
                 <span>·</span>
-                <span>{new Date(n.time).toLocaleString("zh-CN", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" })}</span>
+                <span>{n.time ? fmtDateTime(n.time).slice(5) : "时间未知"}</span>
               </div>
             </div>
           </div>

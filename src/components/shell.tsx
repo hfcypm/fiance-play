@@ -180,6 +180,7 @@ export function marketPhase(now: number): { label: string; tone: "up" | "down" |
   const mins = d.getUTCHours() * 60 + d.getUTCMinutes();
   if (mins < 9 * 60 + 15) return { label: "盘前", tone: "flat" };
   if (mins < 9 * 60 + 25) return { label: "集合竞价", tone: "accent" };
+  if (mins < 9 * 60 + 30) return { label: "竞价结束", tone: "flat" };
   if (mins < 11 * 60 + 30) return { label: "早盘交易中", tone: "up" };
   if (mins < 13 * 60) return { label: "午间休市", tone: "flat" };
   if (mins < 15 * 60) return { label: "午盘交易中", tone: "up" };
@@ -316,7 +317,7 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
       <div className="ml-auto flex items-center gap-2.5">
         <div className="hidden items-center gap-2 rounded-xl border border-line bg-white/[0.02] px-3 py-1.5 md:flex">
           <span className={cn("h-1.5 w-1.5 rounded-full bg-current", toneCls, phase.tone !== "flat" && "animate-pulse-soft")} />
-          <span className={cn("text-[12px] font-medium", toneCls)}>{phase.label}</span>
+          <span title="按北京时间估算，未计入特殊休市安排" className={cn("text-[12px] font-medium", toneCls)}>{phase.label}</span>
           <span className="h-3 w-px bg-line" />
           <span className="tnum text-[12px] text-mute">
             {d ? `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}-${String(d.getUTCDate()).padStart(2, "0")} ${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}:${String(d.getUTCSeconds()).padStart(2, "0")}` : "--"}
@@ -357,7 +358,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function MarketTicker({ quotes }: { quotes: { thscode: string; name: string; last: number; changePct: number }[] }) {
+export function MarketTicker({ quotes }: { quotes: { thscode: string; name: string; last: number | null; changePct: number | null }[] }) {
   const doubled = [...quotes, ...quotes];
   return (
     <div className="relative overflow-hidden border-b border-line bg-ink-900/50">
@@ -366,7 +367,7 @@ export function MarketTicker({ quotes }: { quotes: { thscode: string; name: stri
           <span key={i} className="flex items-center gap-2 whitespace-nowrap text-[11.5px]">
             <span className="text-mute">{q.name}</span>
             <span className="tnum text-white/90">{fmtPrice(q.last)}</span>
-            <span className={cn("tnum", q.changePct >= 0 ? "text-up" : "text-down")}>{fmtPct(q.changePct)}</span>
+            <span className={cn("tnum", q.changePct == null ? "text-faint" : q.changePct >= 0 ? "text-up" : "text-down")}>{fmtPct(q.changePct)}</span>
           </span>
         ))}
       </div>

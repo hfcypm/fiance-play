@@ -3,23 +3,17 @@
 import React from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import {
-  ArrowLeft, ChevronRight, Gauge, LineChart as LineChartIcon, Shield, Wallet,
-  Activity, Flame, FileText, BarChart3, ExternalLink, X, Layers,
-} from "lucide-react";
+import { ArrowLeft, ChevronRight, Gauge, LineChart as LineChartIcon, Shield, Wallet, Activity, Flame, FileText, BarChart3, ExternalLink, X, Layers } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { fmtMoney, fmtPct, fmtPrice, fmtVolume, fmtTime, fmtDateTime } from "@/lib/format";
-import { Card, SectionHeader, ChangeText, Badge, SourceBadge, KV, ProgressBar, LiveGate } from "@/components/ui";
-import { CandleChart, LineChart, BarList } from "@/components/charts";
+import { fmtMoney, fmtPct, fmtPrice, fmtVolume, fmtDateTime } from "@/lib/format";
+import { Card, SectionHeader, ChangeText, Badge, SourceBadge, KV, LiveGate } from "@/components/ui";
+import { CandleChart, LineChart } from "@/components/charts";
 import { QuoteTable } from "@/components/tables";
-import {
-  useStockDetail, useFinIndicators, useStatements, useHighFrequencyHistorical,
-  useHighFrequencyIntraday, useCapitalFlowHistorical, useStockNameLookup,
-  useStockSectorMembership, useIndexConstituentQuotes, useNoticeDetail,
-  latestReportPeriod, reportOptions,
-} from "@/lib/queries";
+import { useStockDetail, useCapitalFlowHistorical, useStockNameLookup, useStockSectorMembership, useIndexConstituentQuotes, useNoticeDetail } from "@/lib/queries";
 import { useLive } from "@/hooks/useLive";
 import { useWatchlist } from "@/hooks/useWatchlist";
+import { FinancialPanel } from "@/modules/stock/components/FinancialPanel";
+import { HighFrequencyPanel } from "@/modules/stock/components/HighFrequencyPanel";
 
 const TABS = [
   { key: "quote", label: "行情", icon: LineChartIcon },
@@ -32,19 +26,16 @@ const TABS = [
 ] as const;
 
 type TabKey = (typeof TABS)[number]["key"];
-type StmtKind = "income-statements" | "balance-sheets" | "cash-flow-statements";
 
 export default function StockPage() {
   const params = useParams<{ code: string }>();
   const code = decodeURIComponent(params.code ?? "").toUpperCase();
   const [tab, setTab] = React.useState<TabKey>("quote");
   const [adjust, setAdjust] = React.useState("forward");
-  const [report, setReport] = React.useState(() => latestReportPeriod());
-  const [stmtKind, setStmtKind] = React.useState<StmtKind>("income-statements");
   const [selectedSeq, setSelectedSeq] = React.useState<string | null>(null);
   const [peerSector, setPeerSector] = React.useState<string>("");
 
-  const detail = useStockDetail(code, undefined, adjust);
+  const detail = useStockDetail(code, undefined, adjust, tab);
   const quote = detail.quote;
   const kline = detail.kline;
   const valuation = detail.valuation;
@@ -54,17 +45,13 @@ export default function StockPage() {
   const notices = detail.notices;
   const abnormal = detail.abnormal;
   const quoteFresh = quote.status === "live" && quote.fresh;
-  const q = quoteFresh ? quote.data : null;
+  const q = quoteFresh || quote.status === "stale" ? quote.data : null;
   const val = valuation.status === "live" && valuation.fresh ? valuation.data[0] ?? null : null;
 
   const nameLookup = useStockNameLookup(code);
   const displayName = nameLookup.data || (q?.name || "") || code;
 
-  const indicators = useFinIndicators(code, report);
-  const statements = useStatements(code, stmtKind);
-  const highFreq = useHighFrequencyHistorical(code);
-  const ticks = useHighFrequencyIntraday(code);
-  const flowHist = useCapitalFlowHistorical(code);
+  const flowHist = useCapitalFlowHistorical(code, { enabled: tab === "fund" });
   const noticeDetail = useNoticeDetail(selectedSeq);
   const sectors = useStockSectorMembership(code);
 
@@ -92,7 +79,7 @@ export default function StockPage() {
   const { has, toggle } = useWatchlist();
   const inWatch = has(code);
   const up = (q?.changePct ?? 0) >= 0;
-  const latestFlows = flow.data;
+
 
   return (
     <div className="animate-fade-up space-y-5">
@@ -118,11 +105,11 @@ export default function StockPage() {
                   {inWatch ? "★" : "☆"}
                 </button>
               </div>
-              <div className="tnum mt-1 text-[11.5px] text-faint">{code} · A 股</div>
+              <div className="tnum mt-1 text-[11.5px] text-faint">{code} · A 股{q?.sourceTime ? ` · 行情时间 ${fmtDateTime(q.sourceTime)}` : ""}</div>
             </div>
             <SourceBadge status={quote.status} error={quote.error} updatedAt={quote.updatedAt} onRefresh={quote.refresh} loading={quote.loading} />
           </div>
-          {quote.error && !quote.fresh ? (
+          {quote.error && !q ? (
             <div className="mt-4 rounded-xl border border-gold/20 bg-gold/5 p-3 text-[12px] text-gold">{quote.error}</div>
           ) : (
             <>
@@ -130,9 +117,9 @@ export default function StockPage() {
                 <div className="tnum text-[38px] font-bold leading-none tracking-tight text-white">{q ? fmtPrice(q.last, 2) : "--"}</div>
                 <div className="pb-1">
                   <ChangeText value={q?.changePct} className="text-[15px] font-semibold" />
-                  <div className={cn("tnum mt-0.5 text-[12px]", up ? "text-up" : "text-down")}>{q ? `${q.change > 0 ? "+" : ""}${fmtPrice(q.change, 2)}` : "--"}</div>
+                  <div className={cn("tnum mt-0.5 text-[12px]", up ? "text-up" : "text-down")}>{q ? `${(q.change ?? 0) > 0 ? "+" : ""}${fmtPrice(q.change, 2)}` : "--"}</div>
                 </div>
-                {q && <Badge tone={up ? "up" : "down"} className="mb-1.5">{up ? "上涨" : "下跌"}</Badge>}
+                {q?.changePct != null && <Badge tone={q.changePct === 0 ? "flat" : up ? "up" : "down"} className="mb-1.5">{q.changePct === 0 ? "平盘" : up ? "上涨" : "下跌"}</Badge>}
               </div>
               <div className="mt-4 grid grid-cols-4 gap-2 border-t border-line/70 pt-3 text-[11px] sm:grid-cols-5 lg:grid-cols-8">
                 {[
@@ -140,8 +127,8 @@ export default function StockPage() {
                   { l: "最高", v: q?.high },
                   { l: "最低", v: q?.low },
                   { l: "昨收", v: q?.prevClose },
-                  { l: "振幅", v: q ? `${q.amplitude.toFixed(2)}%` : "--" },
-                  { l: "换手率", v: q && q.turnover ? `${q.turnover.toFixed(2)}%` : "--" },
+                  { l: "振幅", v: q?.amplitude != null ? `${q.amplitude.toFixed(2)}%` : "--" },
+                  { l: "换手率", v: q?.turnover != null ? `${q.turnover.toFixed(2)}%` : "--" },
                   { l: "成交量(手)", v: q ? fmtVolume(q.volume) : "--" },
                   { l: "成交额", v: q ? fmtMoney(q.amount) : "--" },
                 ].map((x) => (
@@ -210,7 +197,7 @@ export default function StockPage() {
                     <option value="backward">后复权</option>
                     <option value="none">不复权</option>
                   </select>
-                  <SourceBadge status={kline.status} error={kline.error} onRefresh={kline.refresh} loading={kline.loading} />
+                  <SourceBadge status={kline.status} error={kline.error} updatedAt={kline.updatedAt} onRefresh={kline.refresh} loading={kline.loading} />
                 </div>
               }
             />
@@ -267,7 +254,7 @@ export default function StockPage() {
 
       {tab === "valuation" && (
         <Card className="p-5">
-          <SectionHeader title="估值指标" subtitle="估值快照" icon={Gauge} extra={<SourceBadge status={valuation.status} error={valuation.error} onRefresh={valuation.refresh} loading={valuation.loading} />} />
+          <SectionHeader title="估值指标" subtitle="估值快照" icon={Gauge} extra={<SourceBadge status={valuation.status} error={valuation.error} updatedAt={valuation.updatedAt} onRefresh={valuation.refresh} loading={valuation.loading} />} />
           <LiveGate state={valuation} emptyCheck={(d) => !d.length} height={120}>
             {(list) => {
               const v = list[0];
@@ -295,110 +282,14 @@ export default function StockPage() {
         </Card>
       )}
 
-      {tab === "financials" && (
-        <div className="space-y-4">
-          <Card className="p-5">
-            <SectionHeader
-              title={`财务指标（${reportOptions(8).find((o) => o.value === report)?.label ?? report}）`}
-              subtitle="报告期格式 yyyy-1 ~ yyyy-4"
-              icon={BarChart3}
-              extra={
-                <div className="flex items-center gap-2">
-                  <select value={report} onChange={(e) => setReport(e.target.value)} className="rounded-lg border border-line bg-ink-900 px-2.5 py-1.5 text-[12px] text-white">
-                    {reportOptions(8).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-                  </select>
-                  <SourceBadge status={indicators.status} error={indicators.error} onRefresh={indicators.refresh} loading={indicators.loading} />
-                </div>
-              }
-            />
-            <LiveGate state={indicators} emptyCheck={(d) => !d.length} height={140}>
-              {(list) => (
-                <div className="grid grid-cols-2 gap-2.5 md:grid-cols-3 lg:grid-cols-4">
-                  {list.map((f, i) => (
-                    <div key={`${f.name}-${i}`} className="rounded-lg border border-line bg-white/[0.02] px-3 py-2.5">
-                      <div className="truncate text-[10.5px] text-faint" title={f.name}>{f.name}</div>
-                      <div className="tnum mt-0.5 text-[15px] font-medium text-white/90">
-                        {f.value == null ? "--" : f.unit === "%" ? `${f.value.toFixed(2)}%` : f.unit === "倍/次" ? `${f.value.toFixed(3)} ${f.unit}` : fmtMoney(f.value)}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </LiveGate>
-          </Card>
-          <Card className="p-5">
-            <SectionHeader
-              title="三大财务报表（季度）"
-              subtitle="最近 8 期"
-              icon={FileText}
-              extra={<SourceBadge status={statements.status} error={statements.error} onRefresh={statements.refresh} loading={statements.loading} />}
-            />
-            <div className="mb-3 flex gap-2">
-              {([["income-statements", "利润表"], ["balance-sheets", "资产负债表"], ["cash-flow-statements", "现金流量表"]] as [StmtKind, string][]).map(([k, label]) => (
-                <button key={k} onClick={() => setStmtKind(k)} className={cn("rounded-lg px-3 py-1.5 text-[12px] transition-colors", stmtKind === k ? "bg-accent/15 text-accent" : "bg-white/5 text-mute hover:text-white/85")}>{label}</button>
-              ))}
-            </div>
-            <LiveGate state={statements} emptyCheck={(d) => !d.length} height={200}>
-              {(rows) => {
-                const cols = rows.slice(-4);
-                const last = cols[cols.length - 1];
-                return (
-                  <div className="max-h-96 overflow-auto">
-                    <table className="w-full border-collapse text-[12px]">
-                      <thead>
-                        <tr className="border-b border-line text-left text-faint">
-                          <th className="py-2 pr-2 font-medium">项目</th>
-                          {cols.map((s, i) => <th key={i} className="px-2 py-2 text-right font-medium">{s.fiscalYear} {s.fiscalPeriod}</th>)}
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {last.items.map((item, j) => (
-                          <tr key={j} className="border-b border-line/50">
-                            <td className="py-2 pr-2 text-mute">{item.name}</td>
-                            {cols.map((s, i) => {
-                              const it = s.items.find((x) => x.name === item.name);
-                              return <td key={i} className="tnum px-2 py-2 text-right text-white/85">{it?.value == null ? "--" : fmtMoney(it.value)}</td>;
-                            })}
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                );
-              }}
-            </LiveGate>
-          </Card>
-        </div>
-      )}
+      {tab === "financials" && <FinancialPanel key={code} code={code} />}
 
-      {tab === "highfreq" && (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          <Card className="p-5">
-            <SectionHeader title="高频历史 K 线" subtitle="high-frequency/historical" icon={Activity} />
-            <LiveGate state={highFreq} emptyCheck={(d) => !d.length} height={240}>
-              {(candles) => <CandleChart candles={candles} height={300} showVolume={false} />}
-            </LiveGate>
-          </Card>
-          <Card className="p-5">
-            <SectionHeader title="高频分时" subtitle="high-frequency/intraday" icon={Activity} />
-            <LiveGate state={ticks} emptyCheck={(d) => !d.length} height={240}>
-              {(list) => (
-                <LineChart
-                  series={[{ name: "价格", color: "#22d3ee", data: list.map((t) => ({ time: t.time, value: t.price })), fill: true }]}
-                  height={300}
-                  yFmt={(v) => fmtPrice(v)}
-                  xFmt={(t) => fmtTime(t)}
-                />
-              )}
-            </LiveGate>
-          </Card>
-        </div>
-      )}
+      {tab === "highfreq" && <HighFrequencyPanel key={code} code={code} />}
 
       {tab === "notice" && (
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
           <Card className="p-5">
-            <SectionHeader title="公司公告" subtitle="点击公告查看 AI 要点解读与详情" icon={FileText} extra={<SourceBadge status={notices.status} error={notices.error} onRefresh={notices.refresh} loading={notices.loading} />} />
+            <SectionHeader title="公司公告" subtitle="点击公告查看 AI 要点解读与详情" icon={FileText} extra={<SourceBadge status={notices.status} error={notices.error} updatedAt={notices.updatedAt} onRefresh={notices.refresh} loading={notices.loading} />} />
             <LiveGate state={notices} emptyCheck={(d) => !d.length} height={160}>
               {(list) => (
                 <div className="space-y-2">

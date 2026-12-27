@@ -1,5 +1,6 @@
-// 浏览器端：统一走 /proxy 通道，由服务端注入 X-api-key
-import { CLIENT_KEY_STORAGE } from "./config";
+import { z } from 'zod';
+import { ApiError, classifyError } from '@/core/http/errors';
+import { CLIENT_KEY_STORAGE } from './config';
 
 export interface ProxyResult {
   ok: boolean;
@@ -11,50 +12,57 @@ export interface ProxyResult {
   raw: unknown;
 }
 
-function clientKey(): string | null {
-  if (typeof window === "undefined") return null;
-  try {
-    return window.localStorage.getItem(CLIENT_KEY_STORAGE);
-  } catch {
-    return null;
-  }
+const envelope = z.object({ code: z.number(), message: z.string().nullish(), data: z.unknown().optional(), request_id: z.string().nullish() });
+
+function clientKey() {
+  if (typeof window === 'undefined') return null;
+  try { return window.sessionStorage.getItem(CLIENT_KEY_STORAGE); } catch { return null; }
 }
 
 export function buildQuery(params: Record<string, unknown>): string {
   const qs = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) {
-    if (v === undefined || v === null || v === "") continue;
-    qs.set(k, String(v));
+    if (v !== undefined && v !== null && v !== '') qs.set(k, String(v));
   }
-  const s = qs.toString();
-  return s ? `?${s}` : "";
+  qs.sort();
+  return qs.size ? `?${qs}` : '';
 }
 
-export async function proxyGet(
-  path: string,
-  params: Record<string, unknown> = {},
-): Promise<ProxyResult> {
-  const clean = path.replace(/^\/+/, "");
-  const res = await fetch(`/proxy/${clean}${buildQuery(params)}`, {
-    headers: clientKey() ? { "x-api-key": clientKey() as string } : {},
-    cache: "no-store",
-    signal: AbortSignal.timeout(50000),
-  });
-  const text = await res.text();
-  let json: any = null;
+async function read(url: string, signal?: AbortSignal): Promise<ProxyResult> {
+  const key = clientKey();
+  const deadline = AbortSignal.timeout(50_000);
   try {
-    json = JSON.parse(text);
-  } catch {
-    json = null;
+    const res = await fetch(url, {
+      headers: key ? { 'x-api-key': key } : {}, cache: 'no-store',
+      signal: signal ? AbortSignal.any([signal, deadline]) : deadline,
+    });
+    const text = await res.text();
+    let raw: unknown;
+    try { raw = JSON.parse(text); } catch { raw = text; }
+    const parsed = envelope.safeParse(raw);
+    const body = parsed.data;
+    const valid = body && (body.code !== 0 || 'data' in body);
+    return {
+      ok: !!valid && res.ok && body.code === 0,
+      status: res.status, code: body?.code ?? null,
+      message: valid ? body.message ?? null : res.ok ? '接口响应结构异常' : `HTTP ${res.status}`,
+      requestId: body?.request_id ?? res.headers.get('x-request-id'), data: body?.data ?? null, raw,
+    };
+  } catch (err) {
+    if (signal?.aborted) throw err;
+    throw deadline.aborted ? new ApiError('timeout', '接口请求超时') : new ApiError('network', '网络请求失败，请检查连接');
   }
-  const code = typeof json?.code === "number" ? json.code : null;
-  return {
-    ok: res.ok && code === 0,
-    status: res.status,
-    code,
-    message: json?.message ?? (res.ok ? null : `HTTP ${res.status}`),
-    requestId: json?.request_id ?? null,
-    data: json?.data ?? null,
-    raw: json ?? text,
-  };
+}
+
+export function proxyGet(path: string, params: Record<string, unknown> = {}, signal?: AbortSignal) {
+  return read(`/proxy/${path.replace(/^\/+/, '')}${buildQuery(params)}`, signal);
+}
+
+export function checked(res: ProxyResult) {
+  if (!res.ok) throw classifyError(res.code, res.message, res.status, res.requestId);
+  return res;
+}
+
+export async function boardGet(mode: 'full' | 'names' | 'breadth', signal: AbortSignal) {
+  return checked(await read(`/api/stock-board?mode=${mode}`, signal)).data;
 }

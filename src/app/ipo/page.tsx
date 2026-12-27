@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Boxes, CalendarDays, Rocket } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { Card, PageHeader, SectionHeader, Tabs, LiveGate, Badge } from "@/components/ui";
-import { useIpoCalendar, useTradingCalendar, isoDate } from "@/lib/queries";
+import { useIpoCalendar, useTradingCalendar, isoDate, weekday } from "@/lib/queries";
 
 type Market = "sh_sz" | "bj";
 type Status = "subscribable" | "upcoming" | "awaiting_listing";
@@ -24,7 +24,7 @@ export default function IpoPage() {
 
   const upcomingDays = React.useMemo(() => {
     const today = isoDate(0);
-    return trading.data.filter((d) => d.date >= today).slice(0, 12);
+    return trading.data.filter((d) => d.isTrading && d.date >= today).slice(0, 12);
   }, [trading.data]);
 
   return (
@@ -36,7 +36,7 @@ export default function IpoPage() {
         extra={
           <div className="flex items-center gap-2">
             <Badge tone={calendar.status === "live" && calendar.fresh ? "down" : calendar.status === "error" ? "gold" : "neutral"}>
-              {calendar.status === "live" && calendar.fresh ? "实时数据" : calendar.status === "error" ? "接口不可用" : "努力加载中...."}
+              {calendar.status === "live" && calendar.fresh ? "已获取" : calendar.status === "stale" ? "刷新失败 · 旧数据" : calendar.error ? "接口不可用" : "努力加载中...."}
             </Badge>
           </div>
         }
@@ -127,7 +127,7 @@ export default function IpoPage() {
               upcomingDays.length ? (
                 <div className="space-y-1.5">
                   {upcomingDays.map((d) => {
-                    const wd = "日一二三四五六"[new Date(`${d.date}T00:00:00+08:00`).getUTCDay()];
+                    const wd = weekday(d.date);
                     return (
                       <div key={d.date} className="flex items-center justify-between rounded-lg bg-white/[0.02] px-3 py-2">
                         <span className="tnum text-[12px] text-white/85">{d.date}</span>

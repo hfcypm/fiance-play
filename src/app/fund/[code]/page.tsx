@@ -5,17 +5,14 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ArrowLeft, ChevronRight, PieChart, TrendingUp, BarChart3, Users, Banknote, Wallet, Activity, Building2, CircleDollarSign, Gauge, FlaskConical, X } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { fmtMoney, fmtPct, fmtNum, fmtDateTime } from "@/lib/format";
-import { Card, SectionHeader, KV, SourceBadge, Badge, ProgressBar, LiveGate, Tabs } from "@/components/ui";
-import { LineChart, Donut } from "@/components/charts";
-import {
-  useFundProfile, useFundNav, useFundReturns, useFundHoldings, useFundAlloc, useFundIndustry,
-  useFundHolders, useFundManagers, useFundDividends, useFundMarket, useFundDrawdowns, useFundNews,
-  useFundDiagnostics, useFundBacktest, useFundBacktestIndicators, useFundCompany,
-  useFundStockReportDates, useFundStockHistory, useFundBondHistory, useFundAllocHistory,
-  useFundHolderStructure, useFundManagerPerformance, useFundManagerStyle, useFundManagerExperience,
-  useFundFinTables, useFundNavSnapshot, useFundIndicatorsHistorical, type BacktestParams,
-} from "@/lib/queries";
+import { fmtMoney, fmtPct, fmtNum } from "@/lib/format";
+import { Card, SectionHeader, KV, SourceBadge, Badge, LiveGate, Tabs } from "@/components/ui";
+import { LineChart } from "@/components/charts";
+import { useFundProfile, useFundNav, useFundReturns, useFundHoldings, useFundManagers, useFundDividends, useFundMarket, useFundDrawdowns, useFundNews, useFundCompany, useFundStockReportDates, useFundStockHistory, useFundBondHistory, useFundManagerPerformance, useFundManagerStyle, useFundManagerExperience, useFundNavSnapshot, useFundIndicatorsHistorical } from "@/lib/queries";
+import { BacktestPanel } from "@/modules/fund/components/BacktestPanel";
+import { FundFinancePanel } from "@/modules/fund/components/FundFinancePanel";
+import { AllocationPanel } from "@/modules/fund/components/AllocationPanel";
+import { HoldersPanel } from "@/modules/fund/components/HoldersPanel";
 
 const TABS = [
   { key: "overview", label: "概况", icon: PieChart },
@@ -41,41 +38,21 @@ export default function FundDetailPage() {
   const [holdMode, setHoldMode] = React.useState<"current" | "stock" | "bond">("current");
   const [reportEndDate, setReportEndDate] = React.useState("");
   const [managerIdSel, setManagerIdSel] = React.useState("");
-  const [diagYear, setDiagYear] = React.useState("1");
-  const [finKind, setFinKind] = React.useState<"indicators" | "income" | "balance">("indicators");
   const [showCompany, setShowCompany] = React.useState(false);
-
-  // 回测表单状态
-  const [indCode, setIndCode] = React.useState("rsi_pct");
-  const [buyOp, setBuyOp] = React.useState(">");
-  const [buyVal, setBuyVal] = React.useState("0.5");
-  const [sellOp, setSellOp] = React.useState("<");
-  const [sellVal, setSellVal] = React.useState("0.3");
-  const [freq, setFreq] = React.useState("WEEKLY");
-  const [maxTimes, setMaxTimes] = React.useState(5);
-  const [perAmount, setPerAmount] = React.useState(100);
-  const [btParams, setBtParams] = React.useState<BacktestParams | null>(null);
 
   const prof = useFundProfile(code);
   const nav = useFundNav(code, navRange);
   const navSnap = useFundNavSnapshot(code ? [code] : []);
-  const returns = useFundReturns(code);
-  const drawdowns = useFundDrawdowns(code);
-  const holdings = useFundHoldings(code);
-  const alloc = useFundAlloc(code);
-  const allocHist = useFundAllocHistory(code);
-  const industry = useFundIndustry(code);
-  const holders = useFundHolders(code);
-  const holderStruct = useFundHolderStructure(code);
-  const dividends = useFundDividends(code);
-  const market = useFundMarket(code);
-  const news = useFundNews(code);
-  const diagnostics = useFundDiagnostics(code);
-  const finTables = useFundFinTables(code, finKind);
-  const reportDates = useFundStockReportDates(code);
+  const returns = useFundReturns(tab === "performance" ? code : "");
+  const drawdowns = useFundDrawdowns(tab === "performance" ? code : "");
+  const holdings = useFundHoldings(tab === "holdings" && holdMode === "current" ? code : "");
+  const dividends = useFundDividends(tab === "dividend" ? code : "");
+  const market = useFundMarket(tab === "overview" ? code : "");
+  const news = useFundNews(tab === "overview" ? code : "");
+  const reportDates = useFundStockReportDates(tab === "holdings" && holdMode !== "current" ? code : "");
   const activeEndDate = reportEndDate || reportDates.data[0]?.endDate || "";
-  const stockHist = useFundStockHistory(holdMode === "stock" ? code : "", holdMode === "stock" ? activeEndDate : "");
-  const bondHist = useFundBondHistory(holdMode === "bond" ? code : "", holdMode === "bond" ? activeEndDate : "");
+  const stockHist = useFundStockHistory(tab === "holdings" && holdMode === "stock" ? code : "", holdMode === "stock" ? activeEndDate : "");
+  const bondHist = useFundBondHistory(tab === "holdings" && holdMode === "bond" ? code : "", holdMode === "bond" ? activeEndDate : "");
   const indicatorsHist = useFundIndicatorsHistorical(tab === "performance" ? code : "");
 
   const p = prof.data;
@@ -87,26 +64,9 @@ export default function FundDetailPage() {
   const mgrExp = useFundManagerExperience(tab === "manager" ? managerId : "");
   const company = useFundCompany(showCompany && p?.companyId ? p.companyId : "");
 
-  const backtestIndicators = useFundBacktestIndicators();
-  const backtest = useFundBacktest(btParams);
-  const selectedIndicator = backtestIndicators.data.find((i) => i.code === indCode);
-  const availableOps = (selectedIndicator?.operations || ">,>").split("/").filter(Boolean);
-
-  const runBacktest = () => {
-    setBtParams({
-      thscode: code,
-      buy_conditions: JSON.stringify({ indicator_code: indCode, operator: buyOp, value: Number(buyVal) || 0 }),
-      sell_conditions: JSON.stringify({ indicator_code: indCode, operator: sellOp, value: Number(sellVal) || 0 }),
-      buy_frequency_type: freq,
-      max_buy_times: Math.max(1, Math.round(maxTimes)),
-      per_buy_amount: Math.max(1, Math.round(perAmount)),
-    });
-  };
-
   const lastNav = nav.data[nav.data.length - 1];
   const unitBase = nav.data[0]?.unitNav || 1;
   const adjBase = nav.data[0]?.adjNav || 1;
-  const latestStruct = holderStruct.data[holderStruct.data.length - 1];
   const latestIndHist = (indicatorsHist.data as any[])[0];
 
   return (
@@ -129,7 +89,7 @@ export default function FundDetailPage() {
             </div>
             <div className="mt-1 text-[11.5px] text-faint">{code} · 基金经理 {pReady ? p.manager : "--"}</div>
           </div>
-          <SourceBadge status={prof.status} error={prof.error} onRefresh={prof.refresh} loading={prof.loading} />
+          <SourceBadge status={prof.status} error={prof.error} updatedAt={prof.updatedAt} onRefresh={prof.refresh} loading={prof.loading} />
         </div>
         <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
           {[
@@ -201,7 +161,7 @@ export default function FundDetailPage() {
             <Card className="p-5">
               <SectionHeader title="场内实时行情（ETF / LOF 适用）" icon={Activity} />
               <LiveGate state={market} emptyCheck={(d) => !d.length || !d[0].last} emptyTitle="该基金无场内实时交易行情" height={80}>
-                {(list) => { const q = list[0]; return <div className="grid grid-cols-3 gap-3 text-[12px]"><div><div className="text-faint">最新价</div><div className="tnum mt-1 text-[16px] text-white">{q.last.toFixed(3)}</div></div><div><div className="text-faint">涨跌幅</div><div className={cn("tnum mt-1 text-[16px]", q.changePct >= 0 ? "text-up" : "text-down")}>{fmtPct(q.changePct)}</div></div><div><div className="text-faint">成交额</div><div className="tnum mt-1 text-white/85">{fmtMoney(q.amount)}</div></div></div>; }}
+                {(list) => { const q = list[0]; return <div className="grid grid-cols-3 gap-3 text-[12px]"><div><div className="text-faint">最新价</div><div className="tnum mt-1 text-[16px] text-white">{q.last?.toFixed(3) ?? "--"}</div></div><div><div className="text-faint">涨跌幅</div><div className={cn("tnum mt-1 text-[16px]", q.changePct == null ? "text-faint" : q.changePct >= 0 ? "text-up" : "text-down")}>{fmtPct(q.changePct)}</div></div><div><div className="text-faint">成交额</div><div className="tnum mt-1 text-white/85">{fmtMoney(q.amount)}</div></div></div>; }}
               </LiveGate>
             </Card>
           </div>
@@ -255,7 +215,7 @@ export default function FundDetailPage() {
           </div>
           {latestIndHist && (
             <Card className="p-5">
-              <SectionHeader title="历史行情衍生指标（最新一期）" icon={Gauge} extra={<SourceBadge status={indicatorsHist.status} error={indicatorsHist.error} onRefresh={indicatorsHist.refresh} loading={indicatorsHist.loading} />} />
+              <SectionHeader title="历史行情衍生指标（最新一期）" icon={Gauge} extra={<SourceBadge status={indicatorsHist.status} error={indicatorsHist.error} updatedAt={indicatorsHist.updatedAt} onRefresh={indicatorsHist.refresh} loading={indicatorsHist.loading} />} />
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 text-[12px]">
                 {Object.entries(latestIndHist).filter(([k, v]) => k !== "thscode" && typeof v === "number").map(([k, v]) => (
                   <div key={k} className="rounded-lg border border-line p-2.5"><div className="font-mono text-[10.5px] text-faint">{k}</div><div className="tnum mt-1 text-white/90">{Number(v).toFixed(4)}</div></div>
@@ -306,70 +266,9 @@ export default function FundDetailPage() {
         </Card>
       )}
 
-      {tab === "allocation" && (
-        <div className="space-y-4">
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-            <Card className="p-5">
-              <SectionHeader title="最新资产配置比例" icon={PieChart} />
-              <LiveGate state={alloc} emptyCheck={(d) => !d.length} height={160}>
-                {(items) => <Donut centerValue={`${items.reduce((a, b) => a + b.value, 0).toFixed(0)}%`} centerLabel="合计占比" items={items.map((a) => ({ name: `${a.name} ${a.value.toFixed(2)}%`, value: a.value }))} />}
-              </LiveGate>
-            </Card>
-            <Card className="p-5">
-              <SectionHeader title="行业配置（最新报告期）" icon={BarChart3} />
-              <LiveGate state={industry} emptyCheck={(d) => !d.length} height={160}>
-                {(items) => (
-                  <div className="space-y-2">
-                    {items.slice(0, 10).map((it) => (
-                      <div key={it.name} className="flex items-center gap-3 text-[12px]"><span className="w-24 shrink-0 truncate text-mute">{it.name}</span><ProgressBar value={it.value} max={Math.max(...items.map((x) => x.value), 1)} className="flex-1" /><span className="tnum w-12 text-right text-white/85">{it.value.toFixed(2)}%</span></div>
-                    ))}
-                  </div>
-                )}
-              </LiveGate>
-            </Card>
-          </div>
-          <Card className="p-5">
-            <SectionHeader title="资产配置历史趋势（多报告期）" icon={TrendingUp} />
-            <LiveGate state={allocHist} emptyCheck={(d) => !d.length} height={180}>
-              {(rows) => <LineChart series={[{ name: "股票%", color: "#22d3ee", data: rows.map((r) => ({ time: r.time, value: r.stock })) }, { name: "债券%", color: "#f5a623", data: rows.map((r) => ({ time: r.time, value: r.bond })) }, { name: "现金存款%", color: "#818cf8", data: rows.map((r) => ({ time: r.time, value: r.deposit })) }]} height={240} yFmt={(v) => `${v.toFixed(1)}%`} />}
-            </LiveGate>
-          </Card>
-        </div>
-      )}
+      {tab === "allocation" && <AllocationPanel key={code} code={code} />}
 
-      {tab === "holders" && (
-        <div className="space-y-4">
-          <Card className="p-5">
-            <SectionHeader title="持有人结构" subtitle={`报告期 ${latestStruct?.date ?? "--"}`} icon={Users} />
-            <LiveGate state={holderStruct} emptyCheck={(d) => !d.length} height={100}>
-              {(rows) => { const s = rows[rows.length - 1]; return (
-                <div className="space-y-3">
-                  <div className="grid grid-cols-2 gap-4">
-                    <div><div className="mb-1 flex justify-between text-[12px]"><span className="text-mute">机构持有占比</span><span className="tnum text-accent">{s.instPct.toFixed(2)}%</span></div><ProgressBar value={s.instPct} tone="accent" /></div>
-                    <div><div className="mb-1 flex justify-between text-[12px]"><span className="text-mute">个人持有占比</span><span className="tnum text-gold">{s.retailPct.toFixed(2)}%</span></div><ProgressBar value={s.retailPct} tone="gold" /></div>
-                  </div>
-                  <div className="text-[11.5px] text-mute">持有人户数 {fmtNum(s.holderCount, 0)} · 户均份额 {fmtNum(s.avgShare, 0)}</div>
-                </div>
-              ); }}
-            </LiveGate>
-          </Card>
-          <Card className="p-5">
-            <SectionHeader title="前十大持有人" icon={Users} />
-            <LiveGate state={holders} emptyCheck={(d) => !d.length} height={120}>
-              {(rows) => (
-                <div className="space-y-2">
-                  {rows.map((h, i) => (
-                    <div key={i} className="flex items-center justify-between gap-3 rounded-xl border border-line bg-white/[0.02] px-4 py-3">
-                      <div className="min-w-0"><div className="truncate text-[13px] text-white/85">{h.holderName || "持有人"}</div><div className="text-[10.5px] text-faint">{h.holderType} · {h.reportDate}</div></div>
-                      <div className="shrink-0 text-right"><div className="tnum text-[13px] text-white/85">{h.weight.toFixed(2)}%</div><div className="tnum text-[10px] text-faint">{fmtNum(h.shares, 0)} 份</div></div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </LiveGate>
-          </Card>
-        </div>
-      )}
+      {tab === "holders" && <HoldersPanel key={code} code={code} />}
 
       {tab === "dividend" && (
         <Card className="p-5">
@@ -449,95 +348,9 @@ export default function FundDetailPage() {
         </div>
       )}
 
-      {tab === "finance" && (
-        <div className="space-y-4">
-          <Card className="p-5">
-            <SectionHeader title="基金财务报表数据" icon={CircleDollarSign} extra={<Tabs size="sm" tabs={[{ key: "indicators", label: "主要财务指标" }, { key: "income", label: "利润表" }, { key: "balance", label: "资产负债表" }]} active={finKind} onChange={(k) => setFinKind(k as "indicators" | "income" | "balance")} />} />
-            <LiveGate state={finTables} emptyCheck={(d) => !d.length} height={140}>
-              {(rows) => {
-                const cols = rows.slice(-4);
-                const last = cols[cols.length - 1];
-                return (
-                  <div className="overflow-x-auto">
-                    <table className="w-full border-collapse text-[12px]">
-                      <thead><tr className="border-b border-line text-left text-faint"><th className="py-2 pr-3">科目</th>{cols.map((c, i) => <th key={i} className="py-2 px-3 text-right">{c.report}</th>)}</tr></thead>
-                      <tbody>{last.items.map((it) => <tr key={it.name} className="border-b border-line/50"><td className="py-2 pr-3 text-mute">{it.name}</td>{cols.map((c, i) => { const f = c.items.find((x) => x.name === it.name); return <td key={i} className="tnum px-3 py-2 text-right text-white/85">{f?.value != null ? (Math.abs(f.value) < 100 ? f.value.toFixed(4) : fmtMoney(f.value)) : "--"}</td>; })}</tr>)}</tbody>
-                    </table>
-                  </div>
-                );
-              }}
-            </LiveGate>
-          </Card>
-          <Card className="p-5">
-            <SectionHeader title="基金诊断评分" subtitle="不同持有年限维度的综合评分" icon={Gauge} extra={<SourceBadge status={diagnostics.status} error={diagnostics.error} onRefresh={diagnostics.refresh} loading={diagnostics.loading} />} />
-            <LiveGate state={diagnostics} emptyCheck={(d) => !d.length} height={140}>
-              {(rows) => {
-                const active = rows.find((r) => r.year === diagYear) ?? rows[0];
-                return (
-                  <div>
-                    <div className="mb-4 flex gap-2">{rows.map((r) => <button key={r.year} onClick={() => setDiagYear(r.year)} className={cn("rounded-lg px-3 py-1.5 text-[12px]", active.year === r.year ? "bg-accent/15 text-accent" : "bg-white/5 text-mute")}>{r.year === "1" ? "近1年视角" : r.year === "3" ? "近3年视角" : `${r.year} 年维度`}</button>)}</div>
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                      {active.scores.map((s) => <div key={s.name} className="rounded-xl border border-line bg-white/[0.02] p-3.5"><div className="flex justify-between text-[12px]"><span className="text-mute">{s.name}</span><span className="tnum font-bold text-accent">{s.value.toFixed(1)}</span></div><ProgressBar value={s.value} max={10} className="mt-2" /></div>)}
-                    </div>
-                    {active.resilience.length > 0 && <div className="mt-4 flex flex-wrap gap-3">{active.resilience.map((r) => <div key={r.label} className="rounded-lg border border-line px-3 py-2 text-[12px] text-mute">{r.label}：最大回撤 <b className="text-down">{r.maxDown.toFixed(2)}</b> · 夏普 <b className="text-accent">{r.sharpe}</b></div>)}</div>}
-                  </div>
-                );
-              }}
-            </LiveGate>
-          </Card>
-        </div>
-      )}
+      {tab === "finance" && <FundFinancePanel key={code} code={code} />}
 
-      {tab === "backtest" && (
-        <div className="space-y-4">
-          <Card className="p-5">
-            <SectionHeader title="在线指标策略回测" subtitle="参数提交后调用 /fund/backtest/result，计算约需 5~25 秒，请耐心等待" icon={FlaskConical} />
-            <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-              <label className="text-[12px] text-faint">回测指标<select value={indCode} onChange={(e) => { const c = e.target.value; setIndCode(c); const ind = backtestIndicators.data.find((x) => x.code === c); const ops = (ind?.operations || ">, <").split("/").filter(Boolean); if (ops.length) { setBuyOp(ops[0]); setSellOp(ops[1] ?? ops[0]); } }} className="mt-1 w-full rounded-lg border border-line bg-ink-900 px-2.5 py-2 text-[12px] text-white">{backtestIndicators.data.map((i) => <option key={i.code} value={i.code}>{i.name} ({i.code})</option>)}{!backtestIndicators.data.some((i) => i.code === indCode) && <option value={indCode}>{indCode}</option>}</select></label>
-              <div className="text-[12px] text-faint">买入条件<div className="mt-1 flex gap-1"><select value={buyOp} onChange={(e) => setBuyOp(e.target.value)} className="w-16 rounded-lg border border-line bg-ink-900 px-1 py-2 text-center text-white">{availableOps.map((o) => <option key={o} value={o}>{o}</option>)}</select><input value={buyVal} onChange={(e) => setBuyVal(e.target.value)} className="w-full rounded-lg border border-line bg-ink-900 px-2.5 py-2 font-mono text-white" /></div></div>
-              <div className="text-[12px] text-faint">卖出条件<div className="mt-1 flex gap-1"><select value={sellOp} onChange={(e) => setSellOp(e.target.value)} className="w-16 rounded-lg border border-line bg-ink-900 px-1 py-2 text-center text-white">{availableOps.map((o) => <option key={o} value={o}>{o}</option>)}</select><input value={sellVal} onChange={(e) => setSellVal(e.target.value)} className="w-full rounded-lg border border-line bg-ink-900 px-2.5 py-2 font-mono text-white" /></div></div>
-              <label className="text-[12px] text-faint">买入频率<select value={freq} onChange={(e) => setFreq(e.target.value)} className="mt-1 w-full rounded-lg border border-line bg-ink-900 px-2.5 py-2 text-white"><option value="WEEKLY">每周 (WEEKLY)</option><option value="MONTHLY">每月 (MONTHLY)</option></select></label>
-              <label className="text-[12px] text-faint">最大买入次数<input type="number" value={maxTimes} onChange={(e) => setMaxTimes(Number(e.target.value))} className="mt-1 w-full rounded-lg border border-line bg-ink-900 px-2.5 py-2 text-white" /></label>
-              <label className="text-[12px] text-faint">每次买入金额（元）<input type="number" value={perAmount} onChange={(e) => setPerAmount(Number(e.target.value))} className="mt-1 w-full rounded-lg border border-line bg-ink-900 px-2.5 py-2 text-white" /></label>
-            </div>
-            <button onClick={runBacktest} className="mt-4 rounded-xl bg-gradient-to-r from-accent to-accent-2 px-6 py-2.5 text-[13px] font-semibold text-ink-950">运行回测</button>
-          </Card>
-          <Card className="p-5">
-            {!btParams ? (
-              <div className="py-12 text-center text-[12.5px] text-faint">请配置上方策略参数并点击「运行回测」，此处将展示真实策略收益、超额收益与交易明细</div>
-            ) : (
-              <LiveGate state={backtest} height={260}>
-                {(bt) => (
-                  <div className="space-y-4">
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11.5px] text-mute">
-                      <span>回测区间：<span className="tnum text-white/85">{bt.startDate} ~ {bt.endDate}</span> · 交易笔数 {bt.tradeCount}</span>
-                      <SourceBadge status={backtest.status} error={backtest.error} onRefresh={backtest.refresh} loading={backtest.loading} />
-                    </div>
-                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-                      {[
-                        { l: "策略收益率", v: bt.strategyReturn, cls: "text-up" },
-                        { l: "基金同期收益率", v: bt.fundReturn, cls: "text-white" },
-                        { l: "超额收益率", v: bt.excessReturn, cls: (bt.excessReturn ?? 0) >= 0 ? "text-up" : "text-down" },
-                        { l: "最大回撤", v: bt.maxDrawdown, cls: "text-down" },
-                        { l: "胜率", v: bt.winRate, cls: "text-accent" },
-                      ].map((x) => <div key={x.l} className="rounded-xl border border-line bg-white/[0.02] p-3"><div className="text-[10.5px] text-faint">{x.l}</div><div className={cn("tnum mt-1 text-[17px] font-semibold", x.cls)}>{x.v == null ? "--" : fmtPct(x.v)}</div></div>)}
-                    </div>
-                    {bt.curve.length > 0 && <LineChart series={[{ name: "策略累计收益率(%)", color: "#22d3ee", data: bt.curve, fill: true }]} height={260} yFmt={(v) => `${v.toFixed(1)}%`} />}
-                    {bt.trades.length > 0 && (
-                      <div className="max-h-64 overflow-auto">
-                        <table className="w-full border-collapse text-[12px]">
-                          <thead><tr className="border-b border-line text-left text-faint"><th className="py-2">日期</th><th className="py-2">方向</th><th className="py-2 text-right">净值/价格</th><th className="py-2 text-right">金额</th><th className="py-2 text-right">份额</th></tr></thead>
-                          <tbody>{bt.trades.slice(0, 30).map((t, i) => <tr key={i} className="border-b border-line/50"><td className="tnum py-1.5 text-mute">{t.date}</td><td className="py-1.5"><Badge tone={t.type === "BUY" ? "up" : "down"}>{t.type}</Badge></td><td className="tnum py-1.5 text-right">{t.price.toFixed(4)}</td><td className="tnum py-1.5 text-right">{t.amount.toFixed(0)}</td><td className="tnum py-1.5 text-right">{t.shares.toFixed(2)}</td></tr>)}</tbody>
-                        </table>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </LiveGate>
-            )}
-          </Card>
-        </div>
-      )}
+      <BacktestPanel key={code} code={code} active={tab === "backtest"} />
 
       {showCompany && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink-950/75 p-4 backdrop-blur-sm" onClick={() => setShowCompany(false)}>

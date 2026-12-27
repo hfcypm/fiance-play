@@ -54,11 +54,11 @@ export default function OptionsPage() {
         breadcrumb={[{ label: "期权" }]}
         title="期权"
         subtitle="期权品种筛选 · 合约行权要素 · 点击进入合约详情查看真实日 K 与分时行情"
-        extra={<SourceBadge status={contracts.status} error={contracts.error} onRefresh={contracts.refresh} loading={contracts.loading} />}
+        extra={<SourceBadge status={contracts.status} error={contracts.error} updatedAt={contracts.updatedAt} onRefresh={contracts.refresh} loading={contracts.loading} />}
       />
 
       <Card className="p-5">
-        <SectionHeader title="期权品种" subtitle="点击品种筛选下方合约（合约列表接口按批次返回，可点击加载更多获取商品期权）" icon={Activity} extra={<SourceBadge status={varieties.status} error={varieties.error} onRefresh={varieties.refresh} loading={varieties.loading} />} />
+        <SectionHeader title="期权品种" subtitle="点击品种筛选下方合约（合约列表接口按批次返回，可点击加载更多获取商品期权）" icon={Activity} extra={<SourceBadge status={varieties.status} error={varieties.error} updatedAt={varieties.updatedAt} onRefresh={varieties.refresh} loading={varieties.loading} />} />
         <LiveGate state={varieties} emptyCheck={(d) => !d.length} height={80}>
           {(rows) => (
             <div className="flex max-h-52 flex-wrap gap-2 overflow-auto">

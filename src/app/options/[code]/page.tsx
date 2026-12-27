@@ -47,7 +47,7 @@ export default function OptionsDetailPage() {
               </div>
               <div className="tnum mt-1 text-[11.5px] text-faint">{code} · {d?.exchange || "—"} · 到期日 {d?.expireDate || "—"}</div>
             </div>
-            <SourceBadge status={detail.status} error={detail.error} onRefresh={detail.refresh} loading={detail.loading} />
+            <SourceBadge status={detail.status} error={detail.error} updatedAt={detail.updatedAt} onRefresh={detail.refresh} loading={detail.loading} />
           </div>
           <div className="mt-4 flex flex-wrap items-end gap-4">
             <div className="tnum text-[36px] font-bold leading-none text-white">{lastPrice ? fmtPrice(lastPrice) : "--"}</div>
@@ -80,14 +80,14 @@ export default function OptionsDetailPage() {
       </div>
 
       <Card className="p-4">
-        <SectionHeader title="期权日 K" subtitle="prices/daily · time_period=day_1" icon={BarChart3} extra={<SourceBadge status={kline.status} error={kline.error} onRefresh={kline.refresh} loading={kline.loading} />} />
+        <SectionHeader title="期权日 K" subtitle="prices/daily · time_period=day_1" icon={BarChart3} extra={<SourceBadge status={kline.status} error={kline.error} updatedAt={kline.updatedAt} onRefresh={kline.refresh} loading={kline.loading} />} />
         <LiveGate state={kline} emptyCheck={(c) => !c.length} height={320}>
           {(cs) => <CandleChart candles={cs} height={380} showVolume />}
         </LiveGate>
       </Card>
 
       <Card className="p-4">
-        <SectionHeader title="分时走势" subtitle="prices/intraday" icon={Zap} extra={<SourceBadge status={ticks.status} error={ticks.error} onRefresh={ticks.refresh} loading={ticks.loading} />} />
+        <SectionHeader title="分时走势" subtitle="prices/intraday" icon={Zap} extra={<SourceBadge status={ticks.status} error={ticks.error} updatedAt={ticks.updatedAt} onRefresh={ticks.refresh} loading={ticks.loading} />} />
         <LiveGate state={ticks} emptyCheck={(t) => !t.length} emptyTitle="当前暂无分时数据" emptyHint="非交易时段或当日尚未产生成交时接口返回空序列。" height={220}>
           {(list) => <LineChart series={[{ name: "价格", color: "#22d3ee", data: list.map((t) => ({ time: t.time, value: t.price })), fill: true }]} height={260} yFmt={(v) => fmtPrice(v)} />}
         </LiveGate>

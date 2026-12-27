@@ -9,8 +9,8 @@ import { useStockQuotes } from "@/lib/queries";
 import Link from "next/link";
 
 export default function WatchlistPage() {
-  const { codes, ready, toggle } = useWatchlist();
-  const { data, status, error, updatedAt, loading, refresh } = useStockQuotes(codes);
+  const { codes, ready, clear } = useWatchlist();
+  const { data, status, error, updatedAt, loading, refresh } = useStockQuotes(codes, { refreshMs: 30_000 });
 
   const rows = React.useMemo(() => {
     const want = new Set(codes);
@@ -28,7 +28,9 @@ export default function WatchlistPage() {
 
       {!ready ? (
         <div className="py-20 text-center text-[12px] text-faint">努力加载中....</div>
-      ) : rows.length === 0 ? (
+      ) : codes.length && !rows.length ? (
+        <Card className="p-8 text-center text-mute">{error ?? (loading ? "正在加载自选行情…" : "当前没有可用报价")}</Card>
+      ) : !codes.length ? (
         <Card className="flex h-[280px] flex-col items-center justify-center gap-3 p-8 text-center">
           <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-line bg-white/[0.02] text-gold"><Star size={22} /></div>
           <div className="text-[15px] font-semibold text-white/90">还没有自选股</div>
@@ -40,7 +42,7 @@ export default function WatchlistPage() {
           <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
             <span className="text-[14px] font-semibold text-white/90">自选行情 · {rows.length} 只</span>
             <button
-              onClick={() => codes.forEach((c) => toggle(c))}
+              onClick={clear}
               className="flex items-center gap-1.5 rounded-lg border border-line px-2.5 py-1.5 text-[11.5px] text-mute transition-colors hover:border-up/40 hover:text-up"
             >
               <Trash2 size={12} /> 清空

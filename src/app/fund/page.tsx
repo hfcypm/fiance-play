@@ -68,7 +68,7 @@ export default function FundPage() {
         breadcrumb={[{ label: "公募基金" }]}
         title="公募基金"
         subtitle="真实基金档案 · 净值走势 · 回报梯度 · 持仓明细 · QDII 申购额度"
-        extra={<SourceBadge status={prof.status} error={prof.error} onRefresh={prof.refresh} loading={prof.loading} />}
+        extra={<SourceBadge status={prof.status} error={prof.error} updatedAt={prof.updatedAt} onRefresh={prof.refresh} loading={prof.loading} />}
       />
 
       <div className="relative">
@@ -172,7 +172,7 @@ export default function FundPage() {
         </Card>
 
         <Card className="p-5">
-          <SectionHeader title="最新重仓股" subtitle={`${prof.data.name || profileCode} · 占比`} icon={Building2} extra={<SourceBadge status={holdings.status} error={holdings.error} onRefresh={holdings.refresh} loading={holdings.loading} />} />
+          <SectionHeader title="最新重仓股" subtitle={`${prof.data.name || profileCode} · 占比`} icon={Building2} extra={<SourceBadge status={holdings.status} error={holdings.error} updatedAt={holdings.updatedAt} onRefresh={holdings.refresh} loading={holdings.loading} />} />
           <LiveGate state={holdings} emptyCheck={(d) => !d.length} height={200}>
             {(list) => (
               <div className="max-h-[380px] space-y-1 overflow-auto pr-1">

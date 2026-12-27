@@ -2,8 +2,9 @@
 
 import React from "react";
 import { AlertCircle, ArrowDownRight, ArrowUpRight, Loader2, Lock, Minus, RefreshCw, WifiOff, type LucideIcon } from "lucide-react";
+import { fmtDateTime } from "@/lib/format";
 import { cn } from "@/lib/cn";
-import { fmtAgo, fmtPct, trendOf, type Trend } from "@/lib/format";
+import { fmtPct, trendOf, type Trend } from "@/lib/format";
 import type { LiveState, LiveStatus } from "@/hooks/useLive";
 
 export function Card({ className, children, hover = false }: { className?: string; children: React.ReactNode; hover?: boolean }) {
@@ -130,13 +131,15 @@ export function SourceBadge({
 }) {
   return (
     <div className="flex items-center gap-2 text-[11px]">
-      {status === "live" ? (
+      {status === "idle" ? <Badge tone="neutral">未查询</Badge> : status === "stale" ? (
+        <Badge tone="gold" title={error ?? undefined}>刷新失败 · {updatedAt ? `上次成功 ${fmtDateTime(updatedAt)}` : "显示旧数据"}</Badge>
+      ) : status === "restricted" ? <Badge tone="gold">权限受限</Badge> : status === "live" ? (
         <Badge tone="down" className="gap-1.5" title="真实接口返回">
           <span className="relative flex h-1.5 w-1.5">
             <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-down opacity-60" />
             <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-down" />
           </span>
-          实时数据 {updatedAt ? `· ${fmtAgo(updatedAt)}` : ""}
+          {loading ? "正在刷新" : "已获取"} {updatedAt ? `· ${fmtDateTime(updatedAt)}` : ""}
         </Badge>
       ) : status === "error" ? (
         <Badge tone="gold" className="gap-1" title={error ?? undefined}>
@@ -176,6 +179,9 @@ export function LiveGate<T>({
   emptyHint?: string;
   height?: number;
 }) {
+  if (state.status === "stale") {
+    return <><div role="status" className="mb-3 rounded-lg bg-gold/10 p-2 text-xs text-gold">刷新失败，显示上次成功获取的数据（{state.updatedAt ? fmtDateTime(state.updatedAt) : "时间未知"}） · {state.error} <button className="underline" onClick={state.refresh} disabled={state.loading}>重试</button></div>{!emptyCheck?.(state.data) && children(state.data)}</>;
+  }
   if (state.status === "live" && state.fresh) {
     if (emptyCheck && emptyCheck(state.data)) {
       return (
@@ -194,14 +200,14 @@ export function LiveGate<T>({
   }
 
   if (state.error && !state.loading) {
-    const restricted = state.error.includes("客户端专用");
+    const restricted = state.status === "restricted";
     return (
       <div
         className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-line/80 bg-white/[0.015] px-4 py-6 text-center"
         style={{ minHeight: height }}
       >
         {restricted ? <Lock size={20} className="text-gold" /> : <AlertCircle size={20} className="text-mute" />}
-        <div className="text-[13px] font-medium text-white/85">{restricted ? "上游 AI 客户端专用数据" : "真实接口暂未返回数据"}</div>
+        <div className="text-[13px] font-medium text-white/85">{restricted ? "接口权限受限" : "真实接口暂未返回数据"}</div>
         <div className="max-w-md text-[11.5px] leading-relaxed text-faint">{state.error}</div>
         {!restricted && state.refresh && (
           <button
@@ -374,14 +380,14 @@ export function Sparkline({
   positive?: boolean;
   className?: string;
 }) {
+  const id = React.useId();
   if (!data.length) return null;
   const min = Math.min(...data);
   const max = Math.max(...data);
   const span = max - min || 1;
   const pts = data.map((v, i) => `${(i / Math.max(1, data.length - 1)) * width},${height - 2 - ((v - min) / span) * (height - 4)}`);
   const up = positive ?? data[data.length - 1] >= data[0];
-  const color = up ? "var(--color-down)" : "var(--color-up)";
-  const id = React.useId();
+  const color = up ? "var(--color-up)" : "var(--color-down)";
   return (
     <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} className={className}>
       <defs>

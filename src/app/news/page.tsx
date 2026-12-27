@@ -1,15 +1,13 @@
 "use client";
 
 import React from "react";
+import DOMPurify from "dompurify";
 import { Flame, CalendarDays, Activity, Zap, X, Clock, ExternalLink } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { fmtAgo, fmtTime, fmtDateTime } from "@/lib/format";
 import { Card, PageHeader, SectionHeader, SourceBadge, Badge, LiveGate } from "@/components/ui";
 import { useNewsFlash, useTopics, useEvents, useAnomalyAnalysis, useArticle, isoDate } from "@/lib/queries";
-import { proxyGet } from "@/lib/client";
-import { normalizeNewsFlash } from "@/lib/normalize";
-import { friendlyApiError } from "@/hooks/useLive";
-import type { NewsItem } from "@/lib/types";
+import { dayHeader, dayKeyOf, useFlashFeed } from "@/modules/news/useFlashFeed";
 
 const TABS = [
   { key: "flash", label: "实时快讯", icon: Zap },
@@ -30,29 +28,12 @@ const FLASH_CHANNELS = [
   { id: 21107, label: "美股" },
 ] as const;
 
-const FLASH_PAGE_SIZE = 20;
-
-const TZ8 = 8 * 3600_000;
-const WEEKDAYS = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
-
-/** 北京时间日期键 YYYY-MM-DD */
-const dayKeyOf = (ms: number) => new Date(ms + TZ8).toISOString().slice(0, 10);
-
-/** 日期分隔标签：今天 / 昨天 / MM-DD */
-function dayHeader(ms: number, todayKey: string, yesterdayKey: string) {
-  const key = dayKeyOf(ms);
-  const wd = WEEKDAYS[new Date(ms + TZ8).getUTCDay()];
-  const md = key.slice(5);
-  if (key === todayKey) return { key, tag: "今天", sub: `${md} ${wd}`, isToday: true };
-  if (key === yesterdayKey) return { key, tag: "昨天", sub: `${md} ${wd}`, isToday: false };
-  return { key, tag: md, sub: wd, isToday: false };
-}
-
 function sanitizeHtml(html: string): string {
-  return html
-    .replace(/<script[\s\S]*?<\/script>/gi, "")
-    .replace(/\son\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "")
-    .replace(/javascript:/gi, "");
+  return DOMPurify.sanitize(html, {
+    ALLOWED_TAGS: ["p", "br", "span", "strong", "em", "b", "i", "a", "ul", "ol", "li", "h2", "h3", "table", "tbody", "tr", "td", "th", "img", "blockquote"],
+    ALLOWED_ATTR: ["href", "src", "alt", "title", "colspan", "rowspan"],
+    ALLOWED_URI_REGEXP: /^https?:\/\//i,
+  });
 }
 
 const DOMAIN_LABEL: Record<string, string> = {
@@ -71,76 +52,15 @@ export default function NewsPage() {
   const [begin, setBegin] = React.useState(() => isoDate(-7));
   const [end, setEnd] = React.useState(() => isoDate(0));
   const [channel, setChannel] = React.useState<number>(21103);
-  const flash = useNewsFlash(channel, { refreshMs: 15000 });
-  // 通过 seq 游标向更早的历史快讯翻页，追加在首屏数据之后
-  const [older, setOlder] = React.useState<NewsItem[]>([]);
-  const [loadingMore, setLoadingMore] = React.useState(false);
-  const [moreError, setMoreError] = React.useState<string | null>(null);
-  const [hasMore, setHasMore] = React.useState(true);
-  const topics = useTopics();
-  const events = useEvents();
+  const flash = useNewsFlash(channel, { refreshMs: tab === "flash" ? 15000 : 0, enabled: tab === "flash" });
+  const { groups, feed, todayKey, yesterdayKey, hasMore, loadingMore, loadMoreFlash, moreError, cancelPage } = useFlashFeed(channel, flash.data);
+  const topics = useTopics({ enabled: tab === "flash" || tab === "topics" });
+  const events = useEvents({ enabled: tab === "flash" || tab === "events" });
   const anomalies = useAnomalyAnalysis(begin, end, { enabled: tab === "anomaly" });
   const [seq, setSeq] = React.useState<string | null>(null);
   const article = useArticle(seq ?? "");
+  const selected = { flash, topics, events, anomaly: anomalies }[tab];
   const close = () => setSeq(null);
-
-  React.useEffect(() => {
-    setOlder([]);
-    setHasMore(true);
-    setMoreError(null);
-  }, [channel]);
-
-  const feed = React.useMemo(() => {
-    const map = new Map<string, NewsItem>();
-    for (const n of older) map.set(n.seq || n.id, n);
-    for (const n of flash.data) map.set(n.seq || n.id, n);
-    return Array.from(map.values()).sort((a, b) => b.time - a.time);
-  }, [flash.data, older]);
-
-  // 按自然日（北京时间）分组，便于区分今天 / 昨天 / 更早的资讯
-  const todayKey = dayKeyOf(Date.now());
-  const yesterdayKey = dayKeyOf(Date.now() - 86400_000);
-  const groups = React.useMemo(() => {
-    const out: { key: string; items: NewsItem[] }[] = [];
-    for (const n of feed) {
-      const key = dayKeyOf(n.time);
-      const last = out[out.length - 1];
-      if (last && last.key === key) last.items.push(n);
-      else out.push({ key, items: [n] });
-    }
-    return out;
-  }, [feed]);
-
-  const loadMoreFlash = async () => {
-    if (loadingMore) return;
-    const cursor = feed.length ? feed[feed.length - 1].seq || "" : "";
-    if (!cursor) {
-      setHasMore(false);
-      return;
-    }
-    setLoadingMore(true);
-    setMoreError(null);
-    try {
-      const res = await proxyGet("/api/news/flash/list", { tag_id: channel, seq: cursor });
-      if (!res.ok) {
-        setMoreError(friendlyApiError(res.code, res.message));
-        return;
-      }
-      const page = normalizeNewsFlash(res.raw);
-      const known = new Set(feed.map((n) => n.seq || n.id));
-      const added = page.filter((n) => !known.has(n.seq || n.id));
-      if (!page.length || !added.length) {
-        setHasMore(false);
-        return;
-      }
-      setOlder((prev) => [...prev, ...added]);
-      if (page.length < FLASH_PAGE_SIZE) setHasMore(false);
-    } catch (e) {
-      setMoreError(e instanceof Error ? e.message : "加载更多失败，请重试");
-    } finally {
-      setLoadingMore(false);
-    }
-  };
 
   React.useEffect(() => {
     const t = new URLSearchParams(window.location.search).get("tab");
@@ -153,7 +73,7 @@ export default function NewsPage() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const renderTopic = (t: { id: string; title: string; summary: string; source: string; time: number; heat: number; url: string }, large = false) => {
+  const renderTopic = (t: { id: string; title: string; summary: string; source: string; time: number | null; heat: number; url: string }, large = false) => {
     const inner = (
       <>
         <div className="flex items-start justify-between gap-2">
@@ -182,7 +102,7 @@ export default function NewsPage() {
         breadcrumb={[{ label: "资讯事件" }]}
         title="资讯中心"
         subtitle="7×24 实时快讯 · 深度专题 · 事件库 · 市场异动解读"
-        extra={<SourceBadge status={flash.status} error={flash.error} onRefresh={flash.refresh} loading={flash.loading} />}
+        extra={<SourceBadge status={selected.status} error={selected.error} updatedAt={selected.updatedAt} onRefresh={selected.refresh} loading={selected.loading} />}
       />
 
       <div className="flex gap-2 overflow-x-auto pb-1">
@@ -206,7 +126,7 @@ export default function NewsPage() {
               {FLASH_CHANNELS.map((c) => (
                 <button
                   key={c.id}
-                  onClick={() => setChannel(c.id)}
+                  onClick={() => { if (channel !== c.id) cancelPage(); setChannel(c.id); }}
                   className={cn(
                     "rounded-lg border px-2.5 py-1 text-[11.5px] transition-colors",
                     channel === c.id
@@ -296,7 +216,7 @@ export default function NewsPage() {
                                       className={cn("tnum shrink-0 text-[11px] leading-snug", isToday ? "text-faint" : "text-accent/80")}
                                       title={fmtDateTime(n.time)}
                                     >
-                                      {isToday ? fmtTime(n.time) : `${dayKeyOf(n.time).slice(5)} ${fmtTime(n.time)}`}
+                                      {n.time == null ? "--" : isToday ? fmtTime(n.time) : `${dayKeyOf(n.time).slice(5)} ${fmtTime(n.time)}`}
                                     </span>
                                   </div>
                                   {n.summary && n.summary !== n.title && <div className="mt-1 line-clamp-2 text-[11.5px] leading-relaxed text-mute">{n.summary}</div>}
@@ -469,7 +389,7 @@ export default function NewsPage() {
                         {a.author && <><span>·</span><span>{a.author}</span></>}
                         <span>·</span>
                         <Clock size={11} />
-                        <span>{a.publishTime ? new Date(a.publishTime).toLocaleString("zh-CN", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }) : ""}</span>
+                        <span>{a.publishTime ? fmtDateTime(a.publishTime).slice(5) : ""}</span>
                       </div>
                     </div>
                   </div>

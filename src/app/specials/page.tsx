@@ -4,18 +4,13 @@ import React from "react";
 import Link from "next/link";
 import { Flame, TrendingUp, AlertTriangle, Activity, Zap, BarChart3, Gauge, Crosshair, Radar, Search, X } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { fmtMoney, fmtPct, fmtPrice, fmtTime, fmtDateTime } from "@/lib/format";
-import { Card, PageHeader, SectionHeader, SourceBadge, Badge, ProgressBar, Tabs, LiveGate } from "@/components/ui";
+import { fmtMoney, fmtPct, fmtPrice, fmtTime } from "@/lib/format";
+import { Card, PageHeader, SectionHeader, SourceBadge, Badge, Tabs, LiveGate } from "@/components/ui";
 import { LineChart } from "@/components/charts";
 import { PoolTable, HotTable, DragonTigerTable } from "@/components/tables";
-import {
-  useLimitStats, useLimitUpPool, useLimitDownPool, useLimitBreakPool, useLimitLadder,
-  useDragonTiger, useHotList, useAbnormalMonitor, useAuctionSnapshot, useAuctionOpportunities,
-  useSkyrocket, useChipShape, useTurnoverPrediction, useDragonTigerDepartments, useAnomalyList,
-  useLatestTradingDay, dateToShanghaiMs, useDragonTigerClassic, useAuctionBenchmark,
-  useAuctionOpportunityDates, useHotListHistory, useHotRankTrend, useStockQuotes,
-} from "@/lib/queries";
+import { useLimitStats, useLimitUpPool, useLimitDownPool, useLimitBreakPool, useLimitLadder, useDragonTiger, useHotList, useAbnormalMonitor, useAuctionSnapshot, useAuctionOpportunities, useSkyrocket, useChipShape, useTurnoverPrediction, useDragonTigerDepartments, useAnomalyList, useLatestTradingDay, dateToShanghaiMs, useDragonTigerClassic, useAuctionBenchmark, useAuctionOpportunityDates, useHotListHistory, useHotRankTrend, useStockQuotes } from "@/lib/queries";
 import { mergeHotQuotes } from "@/lib/normalize";
+import { LimitPanel } from "@/modules/specials/components/LimitPanel";
 
 const TABS = [
   { key: "limit", label: "涨停统计", icon: TrendingUp },
@@ -51,9 +46,10 @@ function shiftDate(yyyyMmDd: string, days: number): string {
 
 export default function SpecialsPage() {
   const [tab, setTab] = React.useState<TabKey>("limit");
+  const [deptId, setDeptId] = React.useState("Q1218139C1");
   const latestDay = useLatestTradingDay();
-  const [poolDate, setPoolDate] = React.useState("");
-  React.useEffect(() => { if (!poolDate && latestDay) setPoolDate(latestDay); }, [latestDay, poolDate]);
+  const [customDate, setPoolDate] = React.useState("");
+  const poolDate = customDate || latestDay;
   React.useEffect(() => {
     if (typeof window === "undefined") return;
     const sp = new URLSearchParams(window.location.search);
@@ -64,56 +60,56 @@ export default function SpecialsPage() {
   }, []);
 
   const poolDateMs = poolDate ? dateToShanghaiMs(poolDate) : undefined;
-  const stats = useLimitStats(poolDate || undefined, { refreshMs: 60000 });
-  const limitUp = useLimitUpPool(poolDateMs);
-  const limitDown = useLimitDownPool(poolDateMs);
-  const limitBreak = useLimitBreakPool(poolDateMs);
-  const ladder = useLimitLadder();
+  const stats = useLimitStats(poolDate || undefined, { refreshMs: 60000, enabled: tab === "limit" });
+  const limitUp = useLimitUpPool(poolDateMs, { enabled: tab === "pools" });
+  const limitDown = useLimitDownPool(poolDateMs, { enabled: tab === "pools" });
+  const limitBreak = useLimitBreakPool(poolDateMs, { enabled: tab === "pools" });
+  const ladder = useLimitLadder({ enabled: tab === "ladder" });
 
   const [boardType, setBoardType] = React.useState("all");
-  const dragon = useDragonTiger(boardType);
+  const dragon = useDragonTiger(boardType, { enabled: tab === "dragon" });
 
   const [hotPeriod, setHotPeriod] = React.useState("day");
   const [hotHistoryDate, setHotHistoryDate] = React.useState("");
-  const hot = useHotList(hotPeriod);
-  const hotHist = useHotListHistory(hotHistoryDate);
+  const hot = useHotList(hotPeriod, { enabled: tab === "hot" && !hotHistoryDate });
+  const hotHist = useHotListHistory(hotHistoryDate, { enabled: tab === "hot" });
   const activeHotState = hotHistoryDate ? hotHist : hot;
   const hotCodes = activeHotState.data.slice(0, 50).map((h) => h.thscode);
-  const hotQuotes = useStockQuotes(hotCodes);
+  const hotQuotes = useStockQuotes(hotCodes, { enabled: tab === "hot" });
   const hotMerged = mergeHotQuotes(activeHotState.data, hotQuotes.data);
   const [trendStock, setTrendStock] = React.useState<{ code: string; name: string } | null>(null);
   const hotTrend = useHotRankTrend(trendStock?.code ?? "");
 
   const [abState, setAbState] = React.useState("current");
-  const abnormal = useAbnormalMonitor(abState);
+  const abnormal = useAbnormalMonitor(abState, { enabled: tab === "abnormal" });
 
-  const benchmark = useAuctionBenchmark();
+  const benchmark = useAuctionBenchmark({ enabled: tab === "auction" });
   const auctionCodes = benchmark.data.slice(0, 12).map((b) => b.thscode);
-  const auction = useAuctionSnapshot(auctionCodes);
+  const auction = useAuctionSnapshot(auctionCodes, { enabled: tab === "auction" });
 
-  const chip = useChipShape();
-  const prediction = useTurnoverPrediction();
+  const chip = useChipShape({ enabled: tab === "chip" });
+  const prediction = useTurnoverPrediction({ enabled: tab === "prediction" });
   const [skyPeriod, setSkyPeriod] = React.useState("hour");
-  const skyrocket = useSkyrocket(skyPeriod);
+  const skyrocket = useSkyrocket(skyPeriod, { enabled: tab === "skyrocket" });
   const skyCodes = skyrocket.data.slice(0, 50).map((h) => h.thscode);
-  const skyQuotes = useStockQuotes(skyCodes);
+  const skyQuotes = useStockQuotes(skyCodes, { enabled: tab === "skyrocket" });
   const skyMerged = mergeHotQuotes(skyrocket.data, skyQuotes.data);
 
-  const oppDates = useAuctionOpportunityDates();
+  const oppDates = useAuctionOpportunityDates({ enabled: tab === "opportunities" });
   const [oppDate, setOppDate] = React.useState("");
   React.useEffect(() => { if (!oppDate && oppDates.data.length) setOppDate(oppDates.data[0]); }, [oppDates.data, oppDate]);
-  const opportunities = useAuctionOpportunities(oppDate || undefined);
+  const opportunities = useAuctionOpportunities(oppDate || undefined, { enabled: tab === "opportunities" });
 
   const [deptInput, setDeptInput] = React.useState("");
-  const [deptId, setDeptId] = React.useState("Q1218139C1");
-  const deptHistory = useDragonTigerDepartments(deptId);
-  const deptClassic = useDragonTigerClassic(deptId);
+  const deptHistory = useDragonTigerDepartments(deptId, { enabled: tab === "departments" });
+  const deptClassic = useDragonTigerClassic(tab === "departments" ? deptId : "");
 
   const [tagSet, setTagSet] = React.useState<string[]>([]);
   const toggleTag = (c: string) => setTagSet((prev) => (prev.includes(c) ? prev.filter((x) => x !== c) : [...prev, c]));
-  const anomalyList = useAnomalyList(tagSet.join(","));
+  const anomalyList = useAnomalyList(tagSet.join(","), { enabled: tab === "anomalies" });
 
-  const s = stats.data;
+  const selected = { limit: stats, pools: limitUp, ladder, dragon, hot: activeHotState, abnormal, auction: benchmark,
+    chip, prediction, skyrocket, opportunities, departments: deptHistory, anomalies: anomalyList }[tab];
 
   return (
     <div className="animate-fade-up space-y-5">
@@ -121,7 +117,7 @@ export default function SpecialsPage() {
         breadcrumb={[{ label: "特色数据" }]}
         title="市场特色数据"
         subtitle="涨停强度 · 连板天梯 · 龙虎榜 · 热度榜 · 竞价风向标 · 营业部追踪（全部实时接口）"
-        extra={<SourceBadge status={stats.status} error={stats.error} onRefresh={stats.refresh} loading={stats.loading} />}
+        extra={<SourceBadge status={selected.status} error={selected.error} updatedAt={selected.updatedAt} onRefresh={selected.refresh} loading={selected.loading} />}
       />
 
       <Tabs tabs={TABS.map((t) => ({ key: t.key as string, label: t.label }))} active={tab} onChange={(k) => setTab(k as TabKey)} />
@@ -132,69 +128,19 @@ export default function SpecialsPage() {
           <input type="date" value={poolDate} onChange={(e) => setPoolDate(e.target.value)} className="rounded-lg border border-line bg-ink-900 px-2.5 py-1.5 text-white" />
           <button onClick={() => setPoolDate(shiftDate(poolDate, -1))} className="rounded-lg border border-line px-2.5 py-1 text-mute hover:text-white">前一天</button>
           <button onClick={() => setPoolDate(shiftDate(poolDate, 1))} className="rounded-lg border border-line px-2.5 py-1 text-mute hover:text-white">后一天</button>
-          <button onClick={() => setPoolDate(latestDay)} className="rounded-lg border border-accent/30 bg-accent/10 px-2.5 py-1 text-accent">最近交易日（{latestDay}）</button>
+          <button onClick={() => setPoolDate("")} className="rounded-lg border border-accent/30 bg-accent/10 px-2.5 py-1 text-accent">最近交易日（{latestDay}）</button>
           <span className="text-[11px] text-faint">非交易日不传日期会回退自然日导致空池，已默认锁定最近交易日</span>
         </div>
       )}
 
-      {tab === "limit" && (
-        <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1.4fr_1fr]">
-          <Card className="p-5">
-            <SectionHeader title={`涨停统计（${s.date || poolDate}）`} subtitle="当日涨停 / 炸板 / 触板与封板率" icon={TrendingUp} />
-            <LiveGate state={stats} height={180}>
-              {() => (
-                <>
-                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                    {[
-                      { l: "涨停家数", v: s.limitUpCount, cls: "text-up" },
-                      { l: "炸板家数", v: s.openCount, cls: "text-gold" },
-                      { l: "触及涨停", v: s.touchedCount, cls: "text-accent" },
-                      { l: "封板率", v: `${s.sealRate.toFixed(1)}%`, cls: "text-violet" },
-                    ].map((x) => (
-                      <div key={x.l} className="rounded-xl border border-line bg-white/[0.02] p-4">
-                        <div className="text-[10.5px] text-faint">{x.l}</div>
-                        <div className={cn("tnum mt-1 text-[22px] font-bold", x.cls)}>{x.v}</div>
-                      </div>
-                    ))}
-                  </div>
-                  <div className="mt-5 space-y-2.5">
-                    <div className="text-[11.5px] text-mute">连板档位分布</div>
-                    {s.levels.map((l) => (
-                      <div key={l.level} className="flex items-center gap-3">
-                        <span className="w-20 shrink-0 text-[11px] text-mute">{l.level}</span>
-                        <ProgressBar value={l.count} max={Math.max(...s.levels.map((x) => x.count), 1)} tone={l.level === "首板" ? "accent" : "up"} className="flex-1" />
-                        <span className="tnum w-8 shrink-0 text-right text-[11.5px] text-white/85">{l.count}</span>
-                      </div>
-                    ))}
-                  </div>
-                </>
-              )}
-            </LiveGate>
-          </Card>
-          <Card className="p-5">
-            <SectionHeader title="精确连板梯队" subtitle="各板数股票家数" icon={Gauge} />
-            <LiveGate state={stats} emptyCheck={(d) => !d.exactBoards.length} height={160}>
-              {(d) => (
-                <div className="max-h-80 space-y-2 overflow-auto">
-                  {d.exactBoards.map((b) => (
-                    <div key={b.boards} className="flex items-center justify-between rounded-lg border border-line bg-white/[0.02] px-3.5 py-2.5">
-                      <Badge tone={b.boards >= 4 ? "gold" : b.boards >= 3 ? "up" : "accent"}>{b.boards} 连板</Badge>
-                      <span className="tnum text-[14px] font-semibold text-white/90">{b.count} 家</span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </LiveGate>
-          </Card>
-        </div>
-      )}
+      {tab === "limit" && <LimitPanel stats={stats} poolDate={poolDate} />}
 
       {tab === "pools" && (
         <div className="space-y-4">
           <Card className="overflow-hidden p-0">
             <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
               <span className="text-[14px] font-semibold text-up">涨停股票池</span>
-              <SourceBadge status={limitUp.status} error={limitUp.error} onRefresh={limitUp.refresh} loading={limitUp.loading} />
+              <SourceBadge status={limitUp.status} error={limitUp.error} updatedAt={limitUp.updatedAt} onRefresh={limitUp.refresh} loading={limitUp.loading} />
             </div>
             <LiveGate state={limitUp} emptyCheck={(d) => !d.length} emptyTitle={`${poolDate} 涨停池为空`} emptyHint="当日无涨停数据或非交易日，可切换上方日期。" height={140}>
               {(rows) => <PoolTable rows={rows} kind="up" />}
@@ -219,7 +165,7 @@ export default function SpecialsPage() {
 
       {tab === "ladder" && (
         <Card className="p-5">
-          <SectionHeader title="连板天梯" subtitle="近 30 日连板梯队（按日期与板数排列）" icon={Gauge} extra={<SourceBadge status={ladder.status} error={ladder.error} onRefresh={ladder.refresh} loading={ladder.loading} />} />
+          <SectionHeader title="连板天梯" subtitle="近 30 日连板梯队（按日期与板数排列）" icon={Gauge} extra={<SourceBadge status={ladder.status} error={ladder.error} updatedAt={ladder.updatedAt} onRefresh={ladder.refresh} loading={ladder.loading} />} />
           <LiveGate state={ladder} emptyCheck={(d) => !d.length} height={200}>
             {(rows) => {
               const byDate = new Map<string, typeof rows>();
@@ -320,7 +266,7 @@ export default function SpecialsPage() {
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <Tabs size="sm" tabs={[{ key: "current", label: "当前异动监控" }, { key: "history", label: "历史异动监控" }]} active={abState} onChange={setAbState} />
-            <SourceBadge status={abnormal.status} error={abnormal.error} onRefresh={abnormal.refresh} loading={abnormal.loading} />
+            <SourceBadge status={abnormal.status} error={abnormal.error} updatedAt={abnormal.updatedAt} onRefresh={abnormal.refresh} loading={abnormal.loading} />
           </div>
           <LiveGate state={abnormal} emptyCheck={(d) => !d.length} height={160}>
             {(rows) => (
@@ -355,7 +301,7 @@ export default function SpecialsPage() {
                       {rows.map((r) => (
                         <tr key={r.thscode} className="border-b border-line/50">
                           <td className="px-4 py-2.5"><Link href={`/stock/${encodeURIComponent(r.thscode)}`} className="font-medium text-white/90 hover:text-accent">{r.name}</Link><div className="tnum text-[10px] text-faint">{r.thscode}</div></td>
-                          <td className={cn("tnum px-4 py-2.5 text-right font-semibold", r.changePct >= 0 ? "text-up" : "text-down")}>{fmtPct(r.changePct)}</td>
+                          <td className={cn("tnum px-4 py-2.5 text-right font-semibold", r.changePct == null ? "text-faint" : r.changePct >= 0 ? "text-up" : "text-down")}>{fmtPct(r.changePct)}</td>
                           <td className="px-4 py-2.5 text-mute">{r.heat}</td>
                         </tr>
                       ))}
@@ -374,7 +320,7 @@ export default function SpecialsPage() {
                     <Link key={a.thscode} href={`/stock/${encodeURIComponent(a.thscode)}`} className="rounded-xl border border-line bg-white/[0.02] p-3.5 hover:border-accent/30">
                       <div className="truncate text-[12px] text-white/85">{a.thscode}</div>
                       <div className="tnum mt-1 text-[18px] font-bold text-white">{fmtPrice(a.last)}</div>
-                      <div className={cn("tnum text-[11px]", a.changePct >= 0 ? "text-up" : "text-down")}>{fmtPct(a.changePct)} · {fmtMoney(a.amount)}</div>
+                      <div className={cn("tnum text-[11px]", a.changePct == null ? "text-faint" : a.changePct >= 0 ? "text-up" : "text-down")}>{fmtPct(a.changePct)} · {fmtMoney(a.amount)}</div>
                     </Link>
                   ))}
                 </div>
@@ -391,7 +337,7 @@ export default function SpecialsPage() {
             <select value={oppDate} onChange={(e) => setOppDate(e.target.value)} className="rounded-lg border border-line bg-ink-900 px-3 py-1.5 text-white">
               {oppDates.data.map((d) => <option key={d} value={d}>{d}</option>)}
             </select>
-            <SourceBadge status={opportunities.status} error={opportunities.error} onRefresh={opportunities.refresh} loading={opportunities.loading} />
+            <SourceBadge status={opportunities.status} error={opportunities.error} updatedAt={opportunities.updatedAt} onRefresh={opportunities.refresh} loading={opportunities.loading} />
           </div>
           <LiveGate state={opportunities} emptyCheck={(d) => !d.length} emptyTitle="所选日期暂无竞价机会记录" height={160}>
             {(rows) => (
@@ -454,7 +400,7 @@ export default function SpecialsPage() {
                         <tr key={`${r.thscode}-${i}`} className="border-b border-line/50">
                           <td className="tnum px-4 py-2.5 text-mute">{r.tradeDate}</td>
                           <td className="px-4 py-2.5"><Link href={`/stock/${encodeURIComponent(r.thscode)}`} className="text-white/90 hover:text-accent">{r.name}</Link><div className="tnum text-[10px] text-faint">{r.thscode}</div></td>
-                          <td className={cn("tnum px-4 py-2.5 text-right", r.changePct >= 0 ? "text-up" : "text-down")}>{fmtPct(r.changePct)}</td>
+                          <td className={cn("tnum px-4 py-2.5 text-right", r.changePct == null ? "text-faint" : r.changePct >= 0 ? "text-up" : "text-down")}>{fmtPct(r.changePct)}</td>
                           <td className={cn("tnum px-4 py-2.5 text-right", r.netBuy >= 0 ? "text-up" : "text-down")}>{fmtMoney(r.netBuy)}</td>
                         </tr>
                       ))}

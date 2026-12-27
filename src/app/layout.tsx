@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import { QueryProvider } from "@/core/query/Provider";
 import { AppShell } from "@/components/shell";
 
 export const metadata: Metadata = {
@@ -29,7 +30,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         />
       </head>
       <body>
-        <AppShell>{children}</AppShell>
+        <QueryProvider><AppShell>{children}</AppShell></QueryProvider>
       </body>
     </html>
   );

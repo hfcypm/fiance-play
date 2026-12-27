@@ -39,9 +39,9 @@ export default function IndicesPage() {
 
   const top = React.useMemo(() => {
     return rows
-      .filter((c) => c.last > 0)
+      .filter((c) => c.last != null && c.changePct != null)
       .slice()
-      .sort((a, b) => b.changePct - a.changePct)
+      .sort((a, b) => (b.changePct ?? 0) - (a.changePct ?? 0))
       .slice(0, 10);
   }, [rows]);
 
@@ -51,7 +51,7 @@ export default function IndicesPage() {
         breadcrumb={[{ label: "指数与板块" }]}
         title="指数与板块"
         subtitle="主要指数实时行情 · 概念 / 行业 / 区域 / 特色指数库"
-        extra={<SourceBadge status={index.status} error={index.error} onRefresh={index.refresh} loading={index.loading} />}
+        extra={<SourceBadge status={index.status} error={index.error} updatedAt={index.updatedAt} onRefresh={index.refresh} loading={index.loading} />}
       />
 
       {/* 主要指数 */}
@@ -65,7 +65,7 @@ export default function IndicesPage() {
                   <BarChart3 size={13} className="shrink-0 text-accent/70" />
                 </div>
                 <div className="tnum mt-2 text-[20px] font-bold leading-none text-white">{fmtPrice(i.last)}</div>
-                <div className={cn("tnum mt-1 text-[11.5px]", i.changePct >= 0 ? "text-up" : "text-down")}>{fmtPct(i.changePct)}</div>
+                <div className={cn("tnum mt-1 text-[11.5px]", i.changePct == null ? "text-faint" : i.changePct >= 0 ? "text-up" : "text-down")}>{fmtPct(i.changePct)}</div>
               </Link>
             ))}
           </div>
@@ -93,12 +93,13 @@ export default function IndicesPage() {
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-5 py-3">
             <Tabs size="sm" tabs={TAGS.map((t) => ({ key: t.key, label: t.label }))} active={tag} onChange={(k) => setTag(k as Tag)} />
+            {catalog.quotesError && <span className="text-xs text-gold">报价更新失败：{catalog.quotesError}</span>}
             {catalog.quotesLoading && <span className="text-[11px] text-faint">努力加载中....</span>}
           </div>
           <div className="max-h-[520px] overflow-auto">
             <LiveGate state={catalog} emptyCheck={(d) => d.length === 0} height={200}>
               {(list) => {
-                const filtered = list.filter((c) => rows.some((r) => r.thscode === c.thscode));
+                const filtered = rows;
                 if (!filtered.length) return <div className="py-12 text-center text-[12.5px] text-mute">未找到匹配「{q}」的指数</div>;
                 return filtered.map((c) => (
                   <Link key={c.thscode} href={`/indices/${encodeURIComponent(c.thscode)}`} className="group flex items-center justify-between border-b border-line/50 px-5 py-3 transition-colors hover:bg-white/[0.03]">
@@ -110,9 +111,9 @@ export default function IndicesPage() {
                       <div className="mt-0.5 text-[10.5px] text-faint">{TAG_LABEL[tag]}</div>
                     </div>
                     <div className="flex shrink-0 items-center gap-3 pl-3">
-                      <span className="tnum text-[12.5px] text-white/85">{c.last > 0 ? fmtPrice(c.last) : "--"}</span>
-                      <span className={cn("tnum w-16 text-right text-[12px]", c.last > 0 ? (c.changePct >= 0 ? "text-up" : "text-down") : "text-faint")}>
-                        {c.last > 0 ? fmtPct(c.changePct) : "--"}
+                      <span className="tnum text-[12.5px] text-white/85">{c.last != null ? fmtPrice(c.last) : "--"}</span>
+                      <span className={cn("tnum w-16 text-right text-[12px]", c.last != null ? (c.changePct == null ? "text-faint" : c.changePct >= 0 ? "text-up" : "text-down") : "text-faint")}>
+                        {c.last != null ? fmtPct(c.changePct) : "--"}
                       </span>
                       <ArrowRight size={13} className="text-faint opacity-0 transition-opacity group-hover:opacity-100" />
                     </div>
@@ -151,7 +152,7 @@ export default function IndicesPage() {
                   {list.slice(0, 8).map((c) => (
                     <Link key={c.thscode} href={`/indices/${encodeURIComponent(c.thscode)}`} className="flex items-center justify-between rounded-lg px-2 py-1.5 hover:bg-white/[0.03]">
                       <span className="truncate text-[12.5px] text-white/85">{c.name}</span>
-                      <span className={cn("tnum shrink-0 text-[11.5px]", c.changePct >= 0 ? "text-up" : "text-down")}>{fmtPct(c.changePct)}</span>
+                      <span className={cn("tnum shrink-0 text-[11.5px]", c.changePct == null ? "text-faint" : c.changePct >= 0 ? "text-up" : "text-down")}>{fmtPct(c.changePct)}</span>
                     </Link>
                   ))}
                 </div>

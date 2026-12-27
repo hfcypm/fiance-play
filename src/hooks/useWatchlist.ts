@@ -1,58 +1,40 @@
-"use client";
+'use client';
+import { useSyncExternalStore } from 'react';
 
-import { useCallback, useEffect, useState } from "react";
+const KEY = 'terminal_watchlist';
+const listeners = new Set<() => void>();
+const empty: string[] = [];
+let codes: string[] | undefined;
 
-const KEY = "terminal_watchlist";
-
-function read(): string[] {
-  if (typeof window === "undefined") return [];
+function read() {
   try {
-    const raw = window.localStorage.getItem(KEY);
-    const arr = raw ? JSON.parse(raw) : [];
-    return Array.isArray(arr) ? arr.filter((x) => typeof x === "string") : [];
-  } catch {
-    return [];
-  }
+    const value: unknown = JSON.parse(localStorage.getItem(KEY) ?? '[]');
+    return Array.isArray(value) ? [...new Set(value.filter((item): item is string => typeof item === 'string'))] : [];
+  } catch { return []; }
 }
-
+function changed() { listeners.forEach(notify => notify()); }
+function storage(event: StorageEvent) {
+  if (event.key === KEY || event.key === null) { codes = read(); changed(); }
+}
+function subscribe(notify: () => void) {
+  if (!listeners.size) window.addEventListener('storage', storage);
+  listeners.add(notify);
+  return () => {
+    listeners.delete(notify);
+    if (!listeners.size) { window.removeEventListener('storage', storage); codes = undefined; }
+  };
+}
+function snapshot() { return codes ??= read(); }
+function persist(next: string[]) {
+  codes = next;
+  try { localStorage.setItem(KEY, JSON.stringify(next)); } catch { /* keep this tab usable */ }
+  changed();
+}
+function toggle(code: string) {
+  const current = snapshot();
+  persist(current.includes(code) ? current.filter(c => c !== code) : [...current, code]);
+}
 export function useWatchlist() {
-  const [codes, setCodes] = useState<string[]>([]);
-  const [ready, setReady] = useState(false);
-
-  useEffect(() => {
-    setCodes(read());
-    setReady(true);
-    const onStorage = (e: StorageEvent) => {
-      if (e.key === KEY) setCodes(read());
-    };
-    const onCustom = () => setCodes(read());
-    window.addEventListener("storage", onStorage);
-    window.addEventListener("watchlist:change", onCustom);
-    return () => {
-      window.removeEventListener("storage", onStorage);
-      window.removeEventListener("watchlist:change", onCustom);
-    };
-  }, []);
-
-  const persist = useCallback((next: string[]) => {
-    setCodes(next);
-    try {
-      window.localStorage.setItem(KEY, JSON.stringify(next));
-    } catch {
-      /* ignore */
-    }
-    window.dispatchEvent(new Event("watchlist:change"));
-  }, []);
-
-  const toggle = useCallback(
-    (code: string) => {
-      const has = codes.includes(code);
-      persist(has ? codes.filter((c) => c !== code) : [...codes, code]);
-    },
-    [codes, persist],
-  );
-
-  const has = useCallback((code: string) => codes.includes(code), [codes]);
-
-  return { codes, ready, toggle, has };
+  const current = useSyncExternalStore<string[] | null>(subscribe, snapshot, () => null);
+  return { codes: current ?? empty, ready: current !== null, toggle, clear: () => persist([]), has: (code: string) => current?.includes(code) ?? false };
 }

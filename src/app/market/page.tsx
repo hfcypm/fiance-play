@@ -44,10 +44,10 @@ export default function MarketPage() {
 
   const rows = React.useMemo(() => {
     const needle = q.trim().toLowerCase();
-    const codeSet = industryCode !== "all" && consLive.status === "live" ? new Set(consLive.data.map((c) => c.thscode)) : null;
+    const codeSet = industryCode !== "all" && (consLive.status === "live" || consLive.status === "stale") ? new Set(consLive.data.map((c) => c.thscode)) : null;
     return (full.data || []).filter((r) => {
       if (industryCode !== "all") {
-        if (consLive.status !== "live") return false;
+        if (consLive.status !== "live" && consLive.status !== "stale") return false;
         if (codeSet && !codeSet.has(r.thscode)) return false;
       }
       if (!needle) return true;
@@ -118,7 +118,7 @@ export default function MarketPage() {
                     {list.map((r) => (
                       <Link key={r.thscode} href={`/stock/${encodeURIComponent(r.thscode)}`} className="flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 hover:bg-white/[0.04]">
                         <span className="min-w-0 truncate text-[12px] text-white/85">{r.name || r.thscode}</span>
-                        <span className={cn("tnum shrink-0 text-[12px]", r.changePct >= 0 ? "text-up" : "text-down")}>{fmtPct(r.changePct)}</span>
+                        <span className={cn("tnum shrink-0 text-[12px]", r.changePct == null ? "text-faint" : r.changePct >= 0 ? "text-up" : "text-down")}>{fmtPct(r.changePct)}</span>
                       </Link>
                     ))}
                   </div>

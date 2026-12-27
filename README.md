@@ -37,9 +37,9 @@ npm run build && npm start   # 生产
 ## 数据与权限策略
 
 - 生产环境：服务端 `FINANCE_API_KEY` 环境变量，浏览器不接触密钥
-- 客户端键：设置页录入，仅存 localStorage，仅作覆盖
-- 所有 API 请求经 `/proxy/[...path]` 服务端代理转发，避免跨域与密钥泄露
-- **真实数据优先**：接口返回 `200` 且 `body.code === 0` 才展示数据（`useLive` 的 `fresh` 标记确保展示的是当前参数的最新真实结果）；接口报错、空结果或加载中时通过 `<LiveGate>` 明确展示原因，**不以演示数据冒充真实行情**
+- 客户端键：设置页录入，仅存当前标签页 sessionStorage，代理与全市场聚合使用同一会话键。旧版持久化键不再读取，需重新输入
+- 应用经 `/proxy/[...path]` 或 `/api/stock-board` 访问统一服务端上游层，避免跨域与密钥泄露
+- **真实数据优先**：接口返回 `200` 且 `body.code === 0` 才展示数据（`useLive` 的 `fresh` 标记确保展示的是当前参数成功获取的结果，不表示行情时间）；接口报错、空结果或加载中时通过 `<LiveGate>` 明确展示原因，**不以演示数据冒充真实行情**
 - **13 个 AI 客户端专用接口**：A 股资金流快照/历史/分时、筹码形态（日期与个股）、ETF 净流入历史、期货基本面指标历史、高频历史/分时、指数资金流分时、新上概念、事件库搜索、成交额预测共 13 个端点被上游限定为「AI 客户端专用数据」，普通 API Key 调用返回 `code: 2004`。页面与 API 浏览器均已明确标注并展示权限原因
 
 ## API 覆盖
@@ -58,7 +58,7 @@ npm run build && npm start   # 生产
 | 期权 | 5 | 期权中心、期权详情 |
 | 公共基础数据 | 6 | 全局搜索（⌘K / Ctrl+K）、日历、标的目录 |
 
-服务端附加聚合路由 `/api/stock-board`（非上游端点）：并行分页汇总全市场 A 股快照并合并中文名称（行情缓存 15 秒），`?mode=names` 返回全市场代码名称目录（缓存 12 小时），供行情中心、名称补全与市场宽度统计使用。
+服务端附加聚合路由 `/api/stock-board`（非上游端点）：并行分页汇总全市场 A 股快照并合并中文名称（行情缓存 15 秒），`?mode=names` 返回全市场代码名称目录（缓存 12 小时），`?mode=breadth` 仅返回首页涨跌分布。
 
 ## 目录结构
 
@@ -67,10 +67,20 @@ src/
   app/            # 页面、proxy/[...path] 代理路由与 api/stock-board 聚合路由
   components/     # ui（含 LiveGate）/ charts / tables / shell
   hooks/          # useLive（含 fresh 标记与权限错误中文映射）、useTheme / useFontSize / useWatchlist
-  lib/            # types / format / config / client / normalize / endpoints / queries
+  core/           # 查询策略、请求错误、字段解析
+  domain/         # 交易日期、报价和涨跌宽度
+  modules/        # 9 个业务模块，按域组织查询、映射、类型和面板
+  server/         # 上游访问、限额、动态分页与凭据隔离缓存
+  lib/            # 接口目录、格式化及原导入路径兼容层
 docs/
   ARCHITECTURE.md # 项目架构文档（分层设计、请求链路、模块职责、扩展指南）
 ```
+
+## 质量检查与部署
+
+建议使用 Node 22，执行 `npm ci`、`npm run check`、`npm run build`。首次运行浏览器测试前安装 `npx playwright install chromium`，再执行 `npm run test:e2e`。浏览器测试不消耗真实接口额度。
+
+公网开放前请配置站点身份验证，不要直接暴露共享额度。设置 `FINANCE_REQUIRE_CLIENT_KEY=1` 可关闭服务端回退密钥。限额、缓存及部署注意事项详见 [架构手册](docs/ARCHITECTURE.md)。
 
 ## 免责
 

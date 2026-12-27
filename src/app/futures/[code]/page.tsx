@@ -30,16 +30,16 @@ export default function FuturesDetailPage() {
   const code = decodeURIComponent(params.code ?? "").toUpperCase();
   const [tab, setTab] = React.useState<TabKey>("kline");
   const latestDay = useLatestTradingDay();
-  const [posDate, setPosDate] = React.useState("");
-  React.useEffect(() => { if (!posDate && latestDay) setPosDate(latestDay); }, [latestDay, posDate]);
+  const [customDate, setPosDate] = React.useState("");
+  const posDate = customDate || latestDay;
 
   const detail = useFuturesDetail(code);
   const kline = useFuturesKline(code);
   const intraday = useFuturesIntraday(code);
-  const basis = useFuturesBasis(code);
-  const mainBasis = useFuturesMainBasis();
-  const warehouse = useFuturesWarehouse(code);
-  const calendar = useFuturesCalendar(code);
+  const basis = useFuturesBasis(code, { enabled: tab === "basis" });
+  const mainBasis = useFuturesMainBasis({ enabled: tab === "basis" });
+  const warehouse = useFuturesWarehouse(tab === "warehouse" ? code : "");
+  const calendar = useFuturesCalendar(tab === "calendar" ? code : "");
   const timeline = useFuturesSessionTimeline(code);
   const pos = useFuturesContractPositions(tab === "positions" ? code : "", detail.data?.variety ?? "", posDate);
 
@@ -69,7 +69,7 @@ export default function FuturesDetailPage() {
               <div className="flex items-center gap-2.5"><h1 className="text-[22px] font-bold tracking-tight text-white">{d?.name ?? code}</h1>{d?.variety && <Badge tone="accent">{d.variety}</Badge>}</div>
               <div className="tnum mt-1 text-[11.5px] text-faint">{code} · {d?.exchange || "—"} · 最后交易日 {d?.lastTradeDate || d?.expireDate || "—"}</div>
             </div>
-            <SourceBadge status={detail.status} error={detail.error} onRefresh={detail.refresh} loading={detail.loading} />
+            <SourceBadge status={detail.status} error={detail.error} updatedAt={detail.updatedAt} onRefresh={detail.refresh} loading={detail.loading} />
           </div>
           {detail.error && <div className="mt-3 text-[12px] text-gold">{detail.error}</div>}
           <div className="mt-4 flex flex-wrap items-end gap-4">
@@ -114,7 +114,7 @@ export default function FuturesDetailPage() {
 
       {tab === "kline" && (
         <Card className="p-4">
-          <SectionHeader title="日 K 线" subtitle="最近一年日线（time_period=day_1）" icon={CandlestickChart} extra={<SourceBadge status={kline.status} error={kline.error} onRefresh={kline.refresh} loading={kline.loading} />} />
+          <SectionHeader title="日 K 线" subtitle="最近一年日线（time_period=day_1）" icon={CandlestickChart} extra={<SourceBadge status={kline.status} error={kline.error} updatedAt={kline.updatedAt} onRefresh={kline.refresh} loading={kline.loading} />} />
           <LiveGate state={kline} emptyCheck={(c) => !c.length} height={320}>
             {(cs) => <CandleChart candles={cs} height={380} showVolume />}
           </LiveGate>
@@ -123,7 +123,7 @@ export default function FuturesDetailPage() {
 
       {tab === "intraday" && (
         <Card className="p-5">
-          <SectionHeader title="分时走势" subtitle="session=intraday" icon={Activity} extra={<SourceBadge status={intraday.status} error={intraday.error} onRefresh={intraday.refresh} loading={intraday.loading} />} />
+          <SectionHeader title="分时走势" subtitle="session=intraday" icon={Activity} extra={<SourceBadge status={intraday.status} error={intraday.error} updatedAt={intraday.updatedAt} onRefresh={intraday.refresh} loading={intraday.loading} />} />
           <LiveGate state={intraday} emptyCheck={(t) => !t.length} emptyTitle="当前交易日暂无分时数据（非交易时段或合约当日未开盘）" height={240}>
             {(rows) => <LineChart series={[{ name: "价格", color: "#22d3ee", data: rows.map((p) => ({ time: p.time, value: p.price })), fill: true }, { name: "均价", color: "#f5a623", data: rows.map((p) => ({ time: p.time, value: p.avgPrice })), dashed: true }]} height={280} yFmt={(v) => fmtPrice(v)} />}
           </LiveGate>

@@ -16,9 +16,9 @@ export default function FuturesPage() {
   const [exchange, setExchange] = React.useState("all");
   const [mode, setMode] = React.useState<FuturesListMode>("main");
   const [plateFilter, setPlateFilter] = React.useState<string | null>(null);
-  const [posDate, setPosDate] = React.useState("");
+  const [customDate, setPosDate] = React.useState("");
   const latestDay = useLatestTradingDay();
-  React.useEffect(() => { if (!posDate && latestDay) setPosDate(latestDay); }, [latestDay, posDate]);
+  const posDate = customDate || latestDay;
 
   const varieties = useFuturesVarietiesWithQuote(latestDay);
   const contracts = useFuturesContracts(mode);
@@ -51,7 +51,7 @@ export default function FuturesPage() {
         breadcrumb={[{ label: "期货" }]}
         title="期货"
         subtitle="品种行情（主力合约真实收盘价与涨跌幅）· 主力/次主力/主连合约 · 品种多空持仓"
-        extra={<SourceBadge status={varieties.status} error={varieties.error} onRefresh={varieties.refresh} loading={varieties.loading} />}
+        extra={<SourceBadge status={varieties.status} error={varieties.error} updatedAt={varieties.updatedAt} onRefresh={varieties.refresh} loading={varieties.loading} />}
       />
 
       <SectionHeader title="品种主力行情" subtitle={`行情日期 ${posDate || latestDay} · 点击品种进入其主力合约详情`} icon={CandlestickChart} />
