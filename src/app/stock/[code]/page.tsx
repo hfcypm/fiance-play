@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ArrowLeft, ChevronRight, Gauge, LineChart as LineChartIcon, Shield, Wallet, Activity, Flame, FileText, BarChart3, ExternalLink, X, Layers, Star } from "lucide-react";
@@ -14,23 +15,37 @@ import { useLive } from "@/hooks/useLive";
 import { useWatchlist } from "@/hooks/useWatchlist";
 import { FinancialPanel } from "@/modules/stock/components/FinancialPanel";
 import { HighFrequencyPanel } from "@/modules/stock/components/HighFrequencyPanel";
+import { NoticePdfViewer } from "@/modules/stock/components/NoticePdfViewer";
 
 const TABS = [
+  { key: "notice", label: "公告与资讯", icon: FileText },
   { key: "quote", label: "行情", icon: LineChartIcon },
   { key: "fund", label: "资金面", icon: Wallet },
   { key: "valuation", label: "估值", icon: Gauge },
   { key: "financials", label: "财报与指标", icon: BarChart3 },
   { key: "highfreq", label: "高频", icon: Activity },
-  { key: "notice", label: "公告与资讯", icon: FileText },
   { key: "event", label: "异动与机构", icon: Flame },
 ] as const;
 
 type TabKey = (typeof TABS)[number]["key"];
 
+/** 公告原文地址：仅允许 http(s)，当前站点为 https 时升级协议，避免内嵌被混合内容拦截 */
+function originalPageUrl(raw: string | undefined): string {
+  if (!raw || raw === "#") return "";
+  try {
+    const url = new URL(raw);
+    if (url.protocol !== "http:" && url.protocol !== "https:") return "";
+    if (typeof window !== "undefined" && window.location.protocol === "https:" && url.protocol === "http:") url.protocol = "https:";
+    return url.toString();
+  } catch {
+    return "";
+  }
+}
+
 export default function StockPage() {
   const params = useParams<{ code: string }>();
   const code = decodeURIComponent(params.code ?? "").toUpperCase();
-  const [tab, setTab] = React.useState<TabKey>("quote");
+  const [tab, setTab] = React.useState<TabKey>("notice");
   const [adjust, setAdjust] = React.useState("forward");
   const [selectedSeq, setSelectedSeq] = React.useState<string | null>(null);
   const [peerSector, setPeerSector] = React.useState<string>("");
@@ -54,6 +69,31 @@ export default function StockPage() {
   const flowHist = useCapitalFlowHistorical(code, { enabled: tab === "fund" });
   const flowSnap = useCapitalFlowSnapshot(tab === "fund" ? code : "", { enabled: tab === "fund" });
   const noticeDetail = useNoticeDetail(selectedSeq);
+  const selectedNotice = React.useMemo(
+    () => (selectedSeq ? notices.data.find((n) => n.seq === selectedSeq) ?? null : null),
+    [notices.data, selectedSeq],
+  );
+  const noticeUrl = React.useMemo(() => originalPageUrl(selectedNotice?.url), [selectedNotice]);
+  const noticeDigest = noticeDetail.data.items.length > 0 || Boolean(noticeDetail.data.interpretation);
+  const noticeReady = noticeDetail.status === "live" || noticeDetail.status === "stale";
+  // 无 AI 要点解读（如异常波动等公告）时，直接在弹窗内展示公告原文；有解读则保持原有展示
+  const embedNotice = noticeReady && !noticeDigest && Boolean(noticeUrl);
+  const noticeCloseRef = React.useRef<HTMLButtonElement>(null);
+  React.useEffect(() => {
+    if (!selectedSeq) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    noticeCloseRef.current?.focus();
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [selectedSeq]);
+  React.useEffect(() => {
+    if (!selectedSeq) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setSelectedSeq(null); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [selectedSeq]);
   const sectors = useStockSectorMembership(code);
 
   const allSectors = React.useMemo(() => {
@@ -441,31 +481,88 @@ export default function StockPage() {
         </Card>
       </div>
 
-      {selectedSeq && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink-950/75 p-4 backdrop-blur-sm" onClick={() => setSelectedSeq(null)}>
-          <div className="max-h-[85vh] w-full max-w-2xl overflow-auto rounded-2xl border border-line bg-ink-900 p-6 shadow-glow" onClick={(e) => e.stopPropagation()}>
+      {selectedSeq && typeof document !== "undefined" && createPortal(
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink-950/75 p-3 backdrop-blur-sm sm:p-6" onClick={() => setSelectedSeq(null)}>
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="公告详情"
+            className={cn(
+              "max-h-[85vh] w-full overflow-auto rounded-2xl border border-line bg-ink-900 shadow-glow",
+              embedNotice ? "max-w-5xl p-4 sm:p-5" : "max-w-2xl p-4 sm:p-6",
+            )}
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="flex items-start justify-between gap-3">
-              <div>
-                <Badge tone="accent">{noticeDetail.data.reportPeriod || "公告解读"}</Badge>
-                <h2 className="mt-2 text-[17px] font-bold leading-snug text-white">{noticeDetail.data.title || "公告详情"}</h2>
-              </div>
-              <button onClick={() => setSelectedSeq(null)} className="rounded-md border border-line p-1.5 text-mute hover:text-white"><X size={16} /></button>
-            </div>
-            <LiveGate state={noticeDetail} height={160}>
-              {(d) => (
-                <div className="mt-4 space-y-3">
-                  {d.items.map((it, i) => (
-                    <div key={i} className="rounded-xl border border-line bg-white/[0.02] p-3.5">
-                      <div className="text-[12.5px] font-semibold text-accent">{it.title}</div>
-                      <div className="mt-1.5 text-[12.5px] leading-relaxed text-white/85">{it.content}</div>
-                    </div>
-                  ))}
-                  {d.interpretation && <div className="rounded-xl border border-line bg-white/[0.02] p-3.5 text-[12.5px] leading-relaxed text-white/85 whitespace-pre-line">{d.interpretation}</div>}
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge tone="accent">{noticeDetail.data.reportPeriod || "公告"}</Badge>
+                  {selectedNotice?.date && <span className="tnum text-[11px] text-faint">{selectedNotice.date}</span>}
+                  <span className="tnum text-[11px] text-faint">序号 {selectedSeq}</span>
                 </div>
-              )}
+                <h2 className="mt-2 text-[17px] font-bold leading-snug text-white">
+                  {noticeDetail.data.title || selectedNotice?.title || "公告详情"}
+                </h2>
+              </div>
+              <button
+                ref={noticeCloseRef}
+                onClick={() => setSelectedSeq(null)}
+                aria-label="关闭公告详情"
+                className="shrink-0 rounded-md border border-line p-1.5 text-mute transition-colors hover:text-white"
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <LiveGate
+              state={noticeDetail}
+              height={160}
+              emptyCheck={(d) => !d.items.length && !d.interpretation && !noticeUrl}
+              emptyTitle="该公告暂无 AI 要点解读"
+              emptyHint="上游目前仅对财报类公告提供结构化要点解读，其余公告（如异常波动、股份质押、权益变动等）的解读字段为空，且该公告未提供原文链接。"
+            >
+              {(d) => {
+                const hasDigest = d.items.length > 0 || Boolean(d.interpretation);
+                if (!hasDigest && noticeUrl) {
+                  return (
+                    <div className="mt-4 space-y-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11.5px] text-faint">
+                        <span>该公告暂无 AI 要点解读，已直接展示公告原文</span>
+                        <a href={noticeUrl} target="_blank" rel="noreferrer" className="flex items-center gap-1 text-accent hover:underline">
+                          新窗口打开原文 <ExternalLink size={11} />
+                        </a>
+                      </div>
+                      <NoticePdfViewer key={noticeUrl} url={noticeUrl} />
+                    </div>
+                  );
+                }
+                return (
+                  <div className="mt-4 space-y-3">
+                    {d.items.map((it, i) => (
+                      <div key={i} className="rounded-xl border border-line bg-white/[0.02] p-3.5">
+                        <div className="text-[12.5px] font-semibold text-accent">{it.title}</div>
+                        <div className="mt-1.5 text-[12.5px] leading-relaxed text-white/85">{it.content}</div>
+                      </div>
+                    ))}
+                    {d.interpretation && <div className="rounded-xl border border-line bg-white/[0.02] p-3.5 text-[12.5px] leading-relaxed text-white/85 whitespace-pre-line">{d.interpretation}</div>}
+                  </div>
+                );
+              }}
             </LiveGate>
+            {noticeUrl && !embedNotice && (
+              <div className="mt-4 flex justify-end border-t border-line/60 pt-3">
+                <a
+                  href={noticeUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex items-center gap-1.5 rounded-lg border border-accent/30 bg-accent/10 px-3 py-1.5 text-[12px] text-accent transition-colors hover:bg-accent/20"
+                >
+                  <ExternalLink size={12} /> 查看公告原文
+                </a>
+              </div>
+            )}
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
 
       <div className="pb-4 text-center text-[10.5px] text-faint">

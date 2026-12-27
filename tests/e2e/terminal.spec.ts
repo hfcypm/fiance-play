@@ -114,6 +114,7 @@ test('详情页切换复权只重新加载对应历史曲线', async ({ page }) 
   const trace = await simulate(page);
   await page.goto('/stock/600000.SH');
   await expect(page.getByText('12.34', { exact: true }).first()).toBeVisible();
+  await page.getByRole('button', { name: '行情', exact: true }).click();
   await page.locator('select').first().selectOption('backward');
   await expect.poll(() => trace.count('/a-share/prices/historical')).toBe(2);
   await page.waitForTimeout(300);

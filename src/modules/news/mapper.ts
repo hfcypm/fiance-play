@@ -48,16 +48,54 @@ export function normalizeNotices(raw: any): NoticeRow[] {
   }));
 }
 
+/** 去除月度解读 HTML 标签，保留段落换行（仅用于纯文本展示） */
+function htmlToText(html: unknown): string {
+  return String(html ?? "")
+    .replace(/<(script|style)[\s\S]*?<\/\1>/gi, " ")
+    .replace(/<br\s*\/?>|<\/(p|div|li|h[1-6]|tr|section)>/gi, "\n")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&amp;/g, "&")
+    .replace(/[ \t]+\n/g, "\n")
+    .replace(/\n{2,}/g, "\n")
+    .trim();
+}
+
+/** 月度公告解读（monthly_report_interpretation）：转为可读纯文本，避免直接展示 JSON */
+function formatMonthlyInterpretation(v: any): string {
+  if (typeof v === "string") return v.trim();
+  if (!v || typeof v !== "object") return "";
+  const parts: string[] = [];
+  const summary = htmlToText(v.summary_html);
+  if (summary) parts.push(summary);
+  for (const f of rows(v.findings)) {
+    const title = String(f.title ?? "").trim();
+    const blocks = rows(f.blocks)
+      .map((b: any) => {
+        const sub = String(b.sub_title ?? "").trim();
+        const content = htmlToText(b.content_html);
+        return sub ? (content ? `${sub}：${content}` : sub) : content;
+      })
+      .filter(Boolean);
+    if (title || blocks.length) parts.push([title, ...blocks].filter(Boolean).join("\n"));
+  }
+  return parts.join("\n\n");
+}
+
+/** 公告详情：上游仅财报类公告提供 summary 解读，其余类型 summary / report_period 为 null */
 export function normalizeNoticeDetail(raw: any): NoticeDetail {
   const d = data(raw) ?? {};
   const summary = d.summary ?? {};
-  const interp = d.monthly_report_interpretation;
   return {
     seq: String(d.seq ?? ""),
     title: String(d.title ?? ""),
     reportPeriod: String(d.report_period ?? ""),
     items: rows(summary.items).map((x: any) => ({ title: String(x.title ?? ""), content: String(x.content ?? "") })),
-    interpretation: typeof interp === "string" ? interp : interp ? JSON.stringify(interp) : "",
+    interpretation: formatMonthlyInterpretation(d.monthly_report_interpretation),
   };
 }
 

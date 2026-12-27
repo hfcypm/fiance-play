@@ -1,7 +1,7 @@
 import { afterEach, describe, it, expect, vi } from 'vitest';
 import { mapQuote, normalizeSnapshot, marketBreadth } from '@/domain/quotes';
 import { isoDate, latestReportPeriod, marketPhase, tradingDay, weekday } from '@/domain/calendar';
-import { normalizeNewsFlash, normalizeKline, normalizeCalendar, normalizeTopics, normalizeReportDates, normalizeNavVolatility, normalizeFundKlineGroups, normalizeStatementGroups, normalizeCapitalFlowSnapshot, normalizeCompanyPositions, normalizeContractHistory, normalizeF10Indicators, latestFlashCursor, mergeFlashItems } from '@/lib/normalize';
+import { normalizeNewsFlash, normalizeNoticeDetail, normalizeKline, normalizeCalendar, normalizeTopics, normalizeReportDates, normalizeNavVolatility, normalizeFundKlineGroups, normalizeStatementGroups, normalizeCapitalFlowSnapshot, normalizeCompanyPositions, normalizeContractHistory, normalizeF10Indicators, latestFlashCursor, mergeFlashItems } from '@/lib/normalize';
 import { fmtPct, fmtPrice } from '@/lib/format';
 import { classifyError } from '@/core/http/errors';
 import { allowAutoRefresh, resolveRange } from '@/core/query/policy';
@@ -151,5 +151,23 @@ describe('新增接口映射', () => {
     expect(latestFlashCursor([items[0]])).toBeNull();
     const merged = mergeFlashItems([{ ...base, id: 'x', seq: '1', time: 2000 }], [{ ...base, id: 'y', seq: '1', time: 2000 }, { ...base, id: 'z', seq: '2', time: 3000 }]);
     expect(merged.map((n) => n.seq)).toEqual(['2', '1']);
+  });
+});
+
+describe('公告详情解读', () => {
+  it('非财报公告 summary 为 null 时返回空解读，不编造内容', () => {
+    const d = normalizeNoticeDetail({ data: { seq: '60979725', title: '楚天龙：股票交易异常波动公告', report_period: null, summary: null, monthly_report_interpretation: null } });
+    expect(d).toEqual({ seq: '60979725', title: '楚天龙：股票交易异常波动公告', reportPeriod: '', items: [], interpretation: '' });
+  });
+  it('财报公告解析结构化解读项', () => {
+    const d = normalizeNoticeDetail({ data: { seq: '60384175', title: '贵州茅台：2026年第三季度报告', report_period: '2026Q3', summary: { notice_type: 'FINANCIAL_REPORT', items: [{ title: '主业持续发力', content: '营业收入提升。' }, { title: '现金流改善明显', content: '经营现金流增长。' }] }, monthly_report_interpretation: null } });
+    expect(d.reportPeriod).toBe('2026Q3');
+    expect(d.items).toHaveLength(2);
+    expect(d.items[0]).toEqual({ title: '主业持续发力', content: '营业收入提升。' });
+    expect(d.interpretation).toBe('');
+  });
+  it('月度解读对象转为可读纯文本，不展示 JSON 或 HTML 标签', () => {
+    const d = normalizeNoticeDetail({ data: { seq: '1', title: '月度公告', summary: null, monthly_report_interpretation: { notice_type: 'MONTHLY', has_findings: true, summary_html: '<p>本月经营<strong>稳健</strong>。</p>', findings: [{ title: '收入增长', blocks: [{ sub_title: '主营业务', content_html: '<p>收入同比增长 12%&amp; 利润改善</p><br/>' }] }] } } });
+    expect(d.interpretation).toBe('本月经营稳健。\n\n收入增长\n主营业务：收入同比增长 12%& 利润改善');
   });
 });
