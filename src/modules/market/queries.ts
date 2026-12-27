@@ -5,6 +5,8 @@ import { checked, proxyGet, boardGet } from "@/lib/client";
 import { useLive, useAsyncData } from "@/hooks/useLive";
 import type { Opts } from "@/hooks/useLive";
 import type { Quote } from "@/lib/types";
+import { attachValuation } from "@/domain/quotes";
+import { normalizeValuations } from "@/modules/stock/mapper";
 import { attachNames, normalizeKline, normalizeSnapshot } from "./mapper";
 
 export function useIndexQuotes(opts?: Opts) {
@@ -62,6 +64,18 @@ export function useBatchKline(codes: string[], kind: "stock" | "index" = "stock"
 }
 export function useWatchlistQuotes(codes: string[], opts?: Opts) {
   return useStockQuotes(codes, opts);
+}
+
+/** 自选列表：行情快照 + 估值快照，补齐市盈率；换手率和总市值上游未提供。 */
+export function useWatchlistQuotesWithValuation(codes: string[], opts?: Opts) {
+  const base = useStockQuotes(codes, opts);
+  const valuation = useLive(
+    codes.length && opts?.enabled !== false ? "/api/a-share/valuations/snapshot" : null,
+    { thscodes: codes.join(",") },
+    [],
+    normalizeValuations,
+  );
+  return { ...base, data: attachValuation(base.data, valuation.data) };
 }
 
 export const AX_CODES = ["600519.SH", "300750.SZ", "000858.SZ", "601318.SH", "000001.SZ", "600036.SH", "002594.SZ", "688981.SH", "600030.SH", "000333.SZ"];

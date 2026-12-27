@@ -30,11 +30,18 @@ function persist(next: string[]) {
   try { localStorage.setItem(KEY, JSON.stringify(next)); } catch { /* keep this tab usable */ }
   changed();
 }
+function add(code: string) {
+  const current = snapshot();
+  if (!current.includes(code)) persist([...current, code]);
+}
+function remove(code: string) {
+  persist(snapshot().filter(c => c !== code));
+}
 function toggle(code: string) {
   const current = snapshot();
   persist(current.includes(code) ? current.filter(c => c !== code) : [...current, code]);
 }
 export function useWatchlist() {
   const current = useSyncExternalStore<string[] | null>(subscribe, snapshot, () => null);
-  return { codes: current ?? empty, ready: current !== null, toggle, clear: () => persist([]), has: (code: string) => current?.includes(code) ?? false };
+  return { codes: current ?? empty, ready: current !== null, add, remove, toggle, clear: () => persist([]), has: (code: string) => current?.includes(code) ?? false };
 }

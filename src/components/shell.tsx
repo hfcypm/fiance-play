@@ -9,7 +9,8 @@ import {
   Rocket, Search, Settings, Sparkles, Star, Sun, Moon, X, Zap, type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { useIndexQuotes, useTickerSearch } from "@/lib/queries";
+import { useIndexQuotes, useTickerSearch, useTradingCalendar } from "@/lib/queries";
+import { marketPhase, shanghaiDate, type MarketPhase } from "@/domain/calendar";
 import { fmtPct, fmtPrice } from "@/lib/format";
 import { useTheme } from "@/hooks/useTheme";
 
@@ -80,7 +81,7 @@ const NAV: NavGroup[] = [
   },
 ];
 
-function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
+function Sidebar({ open, onClose, phase, basis }: { open: boolean; onClose: () => void; phase: MarketPhase; basis: string }) {
   const pathname = usePathname();
   const sh = useIndexQuotes();
   const sx = sh.data.find((q) => q.thscode === "000001.SH");
@@ -136,7 +137,16 @@ function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
           <div className="rounded-xl border border-line bg-white/[0.02] p-3">
             <div className="mb-2 flex items-center justify-between text-[10px] text-faint">
               <span className="flex items-center gap-1"><Globe size={10} /> 交易所状态</span>
-              <span className="text-down">交易中</span>
+              <span
+                title={`${phase.label} · 依据${basis}（北京时间）`}
+                className={cn(
+                  "flex items-center gap-1 font-medium",
+                  phase.tone === "up" ? "text-down" : phase.tone === "accent" ? "text-accent" : "text-mute",
+                )}
+              >
+                <span className={cn("h-1.5 w-1.5 rounded-full bg-current", phase.tone !== "flat" && "animate-pulse-soft")} />
+                {phase.label}
+              </span>
             </div>
             <div className="space-y-1.5">
               {[
@@ -146,7 +156,7 @@ function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
                 <div key={l} className="flex items-center justify-between text-[11px]">
                   <span className="text-mute">{l}</span>
                   <span className="tnum text-white/85">{q ? fmtPrice(q.last) : "--"}</span>
-                  <span className={cn("tnum w-14 text-right text-[10.5px]", (q?.changePct ?? 0) >= 0 ? "text-up" : "text-down")}>
+                  <span className={cn("tnum w-14 text-right text-[10.5px]", q?.changePct == null ? "text-faint" : q.changePct >= 0 ? "text-up" : "text-down")}>
                     {q ? fmtPct(q.changePct) : "--"}
                   </span>
                 </div>
@@ -173,18 +183,18 @@ function useClock() {
   return now;
 }
 
-export function marketPhase(now: number): { label: string; tone: "up" | "down" | "flat" | "accent" } {
-  const d = new Date(now + 8 * 3600_000);
-  const dow = d.getUTCDay();
-  if (dow === 0 || dow === 6) return { label: "周末休市", tone: "flat" };
-  const mins = d.getUTCHours() * 60 + d.getUTCMinutes();
-  if (mins < 9 * 60 + 15) return { label: "盘前", tone: "flat" };
-  if (mins < 9 * 60 + 25) return { label: "集合竞价", tone: "accent" };
-  if (mins < 9 * 60 + 30) return { label: "竞价结束", tone: "flat" };
-  if (mins < 11 * 60 + 30) return { label: "早盘交易中", tone: "up" };
-  if (mins < 13 * 60) return { label: "午间休市", tone: "flat" };
-  if (mins < 15 * 60) return { label: "午盘交易中", tone: "up" };
-  return { label: "已收盘", tone: "flat" };
+function useMarketStatus() {
+  const now = useClock();
+  const calendar = useTradingCalendar();
+  const today = now ? shanghaiDate(now) : "";
+  const day = today ? calendar.data.find((d) => d.date === today) : undefined;
+  const phase: MarketPhase = now ? marketPhase(now, day ? day.isTrading : null) : { label: "--", tone: "flat" };
+  return {
+    now,
+    phase,
+    basis: day ? "交易日历" : "工作日与北京时间估算",
+    note: day ? "已排除休市日" : "交易日历暂不可用，未计入节假日安排",
+  };
 }
 
 export function GlobalSearch({ className }: { className?: string }) {
@@ -300,10 +310,8 @@ export function assetPath(r: { thscode: string; asset_type: string }): string {
   return `/stock/${encodeURIComponent(r.thscode)}`;
 }
 
-export function Topbar({ onMenu }: { onMenu: () => void }) {
-  const now = useClock();
+export function Topbar({ onMenu, now, phase, note }: { onMenu: () => void; now: number | null; phase: MarketPhase; note: string }) {
   const { theme, toggle } = useTheme();
-  const phase = now ? marketPhase(now) : { label: "--", tone: "flat" as const };
   const d = now ? new Date(now + 8 * 3600_000) : null;
   const toneCls = phase.tone === "up" ? "text-down" : phase.tone === "accent" ? "text-accent" : "text-mute";
   return (
@@ -317,7 +325,7 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
       <div className="ml-auto flex items-center gap-2.5">
         <div className="hidden items-center gap-2 rounded-xl border border-line bg-white/[0.02] px-3 py-1.5 md:flex">
           <span className={cn("h-1.5 w-1.5 rounded-full bg-current", toneCls, phase.tone !== "flat" && "animate-pulse-soft")} />
-          <span title="按北京时间估算，未计入特殊休市安排" className={cn("text-[12px] font-medium", toneCls)}>{phase.label}</span>
+          <span title={`交易所状态：${phase.label} · ${note}（北京时间）`} className={cn("text-[12px] font-medium", toneCls)}>{phase.label}</span>
           <span className="h-3 w-px bg-line" />
           <span className="tnum text-[12px] text-mute">
             {d ? `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}-${String(d.getUTCDate()).padStart(2, "0")} ${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}:${String(d.getUTCSeconds()).padStart(2, "0")}` : "--"}
@@ -345,13 +353,14 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
 export function AppShell({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = React.useState(false);
   const pathname = usePathname();
+  const status = useMarketStatus();
   React.useEffect(() => setOpen(false), [pathname]);
   return (
     <div className="min-h-screen">
       <div className="app-bg" />
-      <Sidebar open={open} onClose={() => setOpen(false)} />
+      <Sidebar open={open} onClose={() => setOpen(false)} phase={status.phase} basis={status.basis} />
       <div className="lg:pl-[248px]">
-        <Topbar onMenu={() => setOpen(true)} />
+        <Topbar onMenu={() => setOpen(true)} now={status.now} phase={status.phase} note={status.note} />
         <main className="mx-auto max-w-[1600px] px-4 py-6 lg:px-6">{children}</main>
       </div>
     </div>

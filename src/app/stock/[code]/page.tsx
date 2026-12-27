@@ -3,7 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft, ChevronRight, Gauge, LineChart as LineChartIcon, Shield, Wallet, Activity, Flame, FileText, BarChart3, ExternalLink, X, Layers } from "lucide-react";
+import { ArrowLeft, ChevronRight, Gauge, LineChart as LineChartIcon, Shield, Wallet, Activity, Flame, FileText, BarChart3, ExternalLink, X, Layers, Star } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { fmtMoney, fmtPct, fmtPrice, fmtVolume, fmtDateTime } from "@/lib/format";
 import { Card, SectionHeader, ChangeText, Badge, SourceBadge, KV, LiveGate } from "@/components/ui";
@@ -98,11 +98,17 @@ export default function StockPage() {
               <div className="flex items-center gap-2">
                 <h1 className="text-[21px] font-bold tracking-tight text-white">{displayName}</h1>
                 <button
+                  type="button"
                   onClick={() => toggle(code)}
-                  className={cn("rounded-md px-1.5 py-1 text-sm transition-colors", inWatch ? "text-gold hover:bg-gold/10" : "text-faint hover:bg-white/5 hover:text-gold")}
+                  aria-pressed={inWatch}
+                  className={cn(
+                    "flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[12px] transition-colors",
+                    inWatch ? "border-gold/40 bg-gold/10 text-gold" : "border-line text-mute hover:border-gold/40 hover:text-gold",
+                  )}
                   title={inWatch ? "移出自选" : "加入自选"}
                 >
-                  {inWatch ? "★" : "☆"}
+                  <Star size={13} fill={inWatch ? "currentColor" : "none"} />
+                  {inWatch ? "已自选" : "加入自选"}
                 </button>
               </div>
               <div className="tnum mt-1 text-[11.5px] text-faint">{code} · A 股{q?.sourceTime ? ` · 行情时间 ${fmtDateTime(q.sourceTime)}` : ""}</div>

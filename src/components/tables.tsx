@@ -16,10 +16,13 @@ export function WatchlistButton({ code, className }: { code: string; className?:
   const on = ready && has(code);
   return (
     <button
+      type="button"
       onClick={(e) => { e.preventDefault(); e.stopPropagation(); toggle(code); }}
       title={on ? "移出自选" : "加入自选"}
+      aria-label={on ? "移出自选" : "加入自选"}
+      aria-pressed={on}
       className={cn(
-        "flex h-6 w-6 items-center justify-center rounded-md transition-all",
+        "flex h-7 w-7 items-center justify-center rounded-md transition-all",
         on ? "text-gold" : "text-faint hover:bg-white/5 hover:text-gold",
         className,
       )}

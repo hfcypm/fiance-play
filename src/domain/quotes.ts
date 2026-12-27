@@ -62,3 +62,17 @@ export function marketBreadth(quotes: Pick<Quote, 'last' | 'changePct'>[]) {
   }
   return counts;
 }
+
+/** 用估值快照补齐行情中的市盈率；上游行情快照本身不返回估值字段。 */
+export function attachValuation(
+  quotes: Quote[],
+  valuations: { thscode: string; pe: number | null; peTtm: number | null }[],
+): Quote[] {
+  if (!valuations.length) return quotes;
+  const map = new Map(valuations.map(v => [v.thscode, v]));
+  return quotes.map(q => {
+    const v = map.get(q.thscode);
+    const pe = q.pe ?? v?.peTtm ?? v?.pe ?? null;
+    return pe === q.pe ? q : { ...q, pe };
+  });
+}

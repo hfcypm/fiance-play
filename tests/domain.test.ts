@@ -1,6 +1,6 @@
 import { afterEach, describe, it, expect, vi } from 'vitest';
 import { mapQuote, normalizeSnapshot, marketBreadth } from '@/domain/quotes';
-import { isoDate, latestReportPeriod, tradingDay, weekday } from '@/domain/calendar';
+import { isoDate, latestReportPeriod, marketPhase, tradingDay, weekday } from '@/domain/calendar';
 import { normalizeNewsFlash, normalizeKline, normalizeCalendar, normalizeTopics } from '@/lib/normalize';
 import { fmtPct, fmtPrice } from '@/lib/format';
 import { classifyError } from '@/core/http/errors';
@@ -81,4 +81,14 @@ it('A 股非交易时段降频，快讯仍保持原周期', async () => {
   expect(refreshInterval('a-share:board', 30_000, time('10:00'))).toBe(30_000);
   expect(refreshInterval('a-share:board', 30_000, time('12:00'))).toBe(900_000);
   expect(refreshInterval('/api/news/flash/list', 15_000, time('12:00'))).toBe(15_000);
+});
+
+it('交易所状态按周末、节假日与北京时间时段判断', () => {
+  const at = (iso: string) => Date.parse(iso);
+  expect(marketPhase(at('2026-12-27T09:40:00+08:00'))).toEqual({ label: '周末休市', tone: 'flat' });
+  expect(marketPhase(at('2026-12-28T10:00:00+08:00'), false)).toEqual({ label: '节假日休市', tone: 'flat' });
+  expect(marketPhase(at('2026-12-28T10:00:00+08:00'), true)).toEqual({ label: '早盘交易中', tone: 'up' });
+  expect(marketPhase(at('2026-12-28T12:00:00+08:00'), true).label).toBe('午间休市');
+  expect(marketPhase(at('2026-12-28T15:30:00+08:00'), true).label).toBe('已收盘');
+  expect(marketPhase(at('2026-12-28T09:20:00+08:00'), true).label).toBe('集合竞价');
 });

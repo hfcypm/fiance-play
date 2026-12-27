@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { createPortal } from "react-dom";
 import DOMPurify from "dompurify";
 import { Flame, CalendarDays, Activity, Zap, X, Clock, ExternalLink } from "lucide-react";
 import { cn } from "@/lib/cn";
@@ -61,6 +62,20 @@ export default function NewsPage() {
   const article = useArticle(seq ?? "");
   const selected = { flash, topics, events, anomaly: anomalies }[tab];
   const close = () => setSeq(null);
+  const closeRef = React.useRef<HTMLButtonElement>(null);
+  const lastFocus = React.useRef<HTMLElement | null>(null);
+
+  React.useEffect(() => {
+    if (!seq) return;
+    lastFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    closeRef.current?.focus();
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      lastFocus.current?.focus();
+    };
+  }, [seq]);
 
   React.useEffect(() => {
     const t = new URLSearchParams(window.location.search).get("tab");
@@ -369,41 +384,60 @@ export default function NewsPage() {
         </div>
       )}
 
-      {/* 文章详情浮层 */}
-      {seq && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink-950/75 p-4 backdrop-blur-sm" onClick={close}>
-          <div className="max-h-[85vh] w-full max-w-2xl overflow-auto rounded-2xl border border-line bg-ink-900 p-6 shadow-glow" onClick={(e) => e.stopPropagation()}>
-            <div className="mb-4 flex items-center justify-between gap-3">
+      {/* 文章详情浮层：挂载到 body，避免页面入场动画的 transform 改变 fixed 定位 */}
+      {seq && typeof document !== "undefined" && createPortal(
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-ink-950/75 p-3 backdrop-blur-sm sm:p-6"
+          onClick={close}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="资讯详情"
+            className="news-modal-panel flex w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-line bg-ink-900 shadow-glow"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex shrink-0 items-center justify-between gap-3 border-b border-line/60 px-4 py-2.5 sm:px-6 sm:py-3">
               <span className="text-[11px] text-faint">资讯详情</span>
-              <button onClick={close} className="shrink-0 rounded-md border border-line p-1.5 text-mute transition-colors hover:text-white"><X size={16} /></button>
+              <button
+                ref={closeRef}
+                onClick={close}
+                aria-label="关闭资讯详情"
+                className="-mr-1 flex h-10 w-10 items-center justify-center rounded-lg border border-line text-mute transition-colors hover:text-white active:bg-white/5 sm:h-8 sm:w-8"
+              >
+                <X size={16} />
+              </button>
             </div>
-            <LiveGate state={article} height={200}>
-              {(a) => (
-                <>
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <Badge tone={a.isFlash ? "accent" : "violet"}>{a.isFlash ? "快讯" : "资讯"}</Badge>
-                      <h2 className="mt-2 text-[18px] font-bold leading-snug text-white">{a.title || "—"}</h2>
-                      <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[10.5px] text-faint">
-                        <span>{a.source}</span>
-                        {a.author && <><span>·</span><span>{a.author}</span></>}
-                        <span>·</span>
-                        <Clock size={11} />
-                        <span>{a.publishTime ? fmtDateTime(a.publishTime).slice(5) : ""}</span>
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4 sm:px-6 sm:pb-6">
+              <LiveGate state={article} height={200}>
+                {(a) => (
+                  <>
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <Badge tone={a.isFlash ? "accent" : "violet"}>{a.isFlash ? "快讯" : "资讯"}</Badge>
+                        <h2 className="mt-2 break-words text-[16px] font-bold leading-snug text-white sm:text-[18px]">{a.title || "—"}</h2>
+                        <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[10.5px] text-faint">
+                          <span>{a.source}</span>
+                          {a.author && <><span>·</span><span>{a.author}</span></>}
+                          <span>·</span>
+                          <Clock size={11} />
+                          <span>{a.publishTime ? fmtDateTime(a.publishTime).slice(5) : ""}</span>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                  {a.summary && <p className="mt-4 rounded-xl bg-white/[0.03] px-4 py-3 text-[12.5px] leading-relaxed text-mute">{a.summary}</p>}
-                  {a.content ? (
-                    <div className="article-body mt-4 border-t border-line/60 pt-4 text-[13.5px] leading-loose text-white/90" dangerouslySetInnerHTML={{ __html: sanitizeHtml(a.content) }} />
-                  ) : (
-                    <div className="mt-4 border-t border-line/60 pt-4 text-[13px] text-mute">{a.summary || "该资讯暂无更多正文内容"}</div>
-                  )}
-                </>
-              )}
-            </LiveGate>
+                    {a.summary && <p className="mt-4 rounded-xl bg-white/[0.03] px-3.5 py-3 text-[12.5px] leading-relaxed text-mute sm:px-4">{a.summary}</p>}
+                    {a.content ? (
+                      <div className="article-body mt-4 border-t border-line/60 pt-4 text-[13.5px] leading-loose text-white/90" dangerouslySetInnerHTML={{ __html: sanitizeHtml(a.content) }} />
+                    ) : (
+                      <div className="mt-4 border-t border-line/60 pt-4 text-[13px] text-mute">{a.summary || "该资讯暂无更多正文内容"}</div>
+                    )}
+                  </>
+                )}
+              </LiveGate>
+            </div>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
 
       <div className="pb-4 text-center text-[10.5px] text-faint">数据来源：金融数据服务 · 不构成投资建议</div>
