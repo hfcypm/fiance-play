@@ -10,10 +10,6 @@ export function useNewsFlash(tagId = 21103, opts?: Opts) {
   return useLive("/api/news/flash/list", { tag_id: tagId, seq: "0" }, [], normalizeNewsFlash, opts);
 }
 
-export function useNewsFlashRefresh(tagId: number, seq: string, createTimeMs: number, enabled = false) {
-  return useLive(enabled ? "/api/news/flash/refresh" : null, { tag_id: tagId, seq, create_time_ms: createTimeMs }, [], normalizeNewsFlash);
-}
-
 export function useNewsNotices(code: string, opts?: Opts) {
   return useLive(code ? "/api/news/notice/list" : null, { thscode: code, ctime: "0", limit: 30 }, [], normalizeNotices, opts);
 }

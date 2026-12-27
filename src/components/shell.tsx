@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import {
   Activity, BarChart3, BookOpen, Boxes, CandlestickChart, ChevronRight, CircleDollarSign,
   Database, Flame, Globe, KeyRound, LayoutDashboard, LineChart, Menu, Newspaper, PieChart,
-  Rocket, Search, Settings, Sparkles, Star, Sun, Moon, X, Zap, type LucideIcon,
+  Rocket, Search, Settings, Sparkles, Star, Sun, Moon, X, Zap, Download, type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { useIndexQuotes, useTickerSearch, useTradingCalendar } from "@/lib/queries";
@@ -75,6 +75,7 @@ const NAV: NavGroup[] = [
   {
     title: "工具",
     items: [
+      { href: "/dump", label: "数据导出", icon: Download },
       { href: "/api", label: "API 浏览器", icon: Database },
       { href: "/settings", label: "设置", icon: Settings },
     ],

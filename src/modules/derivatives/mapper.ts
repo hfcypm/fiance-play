@@ -1,4 +1,5 @@
 import type { VarietyInfo, ContractInfo, PositionRow, BasisPoint, WRRow, SessionTimeline } from "@/lib/types";
+import type { CompanyPositionRow, ContractHistoryData, F10Indicator } from "./types";
 import { pick, rows, data, r2, nullableNum, toMs, fmtDateSafe } from "@/core/http/fields";
 import { num } from "@/lib/format";
 
@@ -136,4 +137,51 @@ export function normalizeSessionTimeline(raw: any): SessionTimeline {
     return { thscode: String(d.thscode ?? ""), name: String(d.name ?? ""), sessions: out };
   }
   return { thscode: String(d.thscode ?? ""), name: String(d.name ?? ""), sessions: [] };
+}
+
+/** 期货公司品种/合约持仓（company-variety-daily / contract-historical） */
+export function normalizeCompanyPositions(raw: any): CompanyPositionRow[] {
+  return rows(data(raw)).map((o: any): CompanyPositionRow => ({
+    date: String(o.date ?? ""),
+    thscode: String(o.thscode ?? ""),
+    varietyCode: String(o.variety_code ?? ""),
+    companyName: String(o.company_name ?? ""),
+    volume: num(o.volume, 0),
+    volumeChange: num(o.volume_change, 0),
+    longPosition: num(o.long_position, 0),
+    longPositionChange: num(o.long_position_change, 0),
+    shortPosition: num(o.short_position, 0),
+    shortPositionChange: num(o.short_position_change, 0),
+    netPosition: num(o.net_position, 0),
+    netPositionChange: num(o.net_position_change, 0),
+    dayProfit: nullableNum(o.day_profit),
+    yearProfit: nullableNum(o.year_profit),
+    weekWinRate: nullableNum(o.week_win_rate),
+    maxFunds: nullableNum(o.max_funds),
+    yearProfitDays: nullableNum(o.year_profit_days),
+    raw: o,
+  }));
+}
+
+/** 期货公司合约历史持仓：position_item 与 average_item 为两条独立序列，不按位置关联 */
+export function normalizeContractHistory(raw: any): ContractHistoryData {
+  const d = data(raw) ?? {};
+  return {
+    startDate: String(d.start_date ?? ""),
+    endDate: String(d.end_date ?? ""),
+    positions: normalizeCompanyPositions({ data: { item: d.position_item ?? [] } }),
+    averages: rows(d.average_item).map((o: any) => ({
+      date: String(o.date ?? ""),
+      longAvg: nullableNum(o.company_long_avg),
+      shortAvg: nullableNum(o.company_short_avg),
+    })),
+  };
+}
+
+/** 期货 F10 指标历史：每个指标一组观察值 */
+export function normalizeF10Indicators(raw: any): F10Indicator[] {
+  return rows(data(raw)).map((o: any): F10Indicator => ({
+    indicatorId: String(o.indicator_id ?? ""),
+    observations: rows(o.observations).map((x: any) => ({ date: String(x.date ?? ""), value: nullableNum(x.value) })),
+  })).filter((x) => x.indicatorId);
 }

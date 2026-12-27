@@ -55,3 +55,22 @@ export interface StockSectorMembership {
   thscode: string;
   list: { thscode: string; name: string; type: string }[];
 }
+
+export interface StatementGroup {
+  thscode: string;
+  rows: StatementRow[];
+}
+
+export interface CapitalFlowLevel {
+  inflow: number | null;
+  outflow: number | null;
+  net: number | null;
+}
+
+export interface CapitalFlowSnapshot {
+  time: number | null;
+  superLarge: CapitalFlowLevel;
+  large: CapitalFlowLevel;
+  medium: CapitalFlowLevel;
+  small: CapitalFlowLevel;
+}

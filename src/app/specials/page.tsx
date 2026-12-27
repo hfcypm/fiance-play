@@ -87,7 +87,8 @@ export default function SpecialsPage() {
   const auctionCodes = benchmark.data.slice(0, 12).map((b) => b.thscode);
   const auction = useAuctionSnapshot(auctionCodes, { enabled: tab === "auction" });
 
-  const chip = useChipShape({ enabled: tab === "chip" });
+  const [chipShape, setChipShape] = React.useState("double_peak");
+  const chip = useChipShape(chipShape, undefined, { enabled: tab === "chip" });
   const prediction = useTurnoverPrediction({ enabled: tab === "prediction" });
   const [skyPeriod, setSkyPeriod] = React.useState("hour");
   const skyrocket = useSkyrocket(skyPeriod, { enabled: tab === "skyrocket" });
@@ -441,8 +442,18 @@ export default function SpecialsPage() {
 
       {tab === "chip" && (
         <Card className="p-5">
-          <SectionHeader title="筹码形态选股" subtitle="chip-shape-stocks" icon={Radar} />
-          <LiveGate state={chip} emptyCheck={(d) => !d.length} height={200}>
+          <SectionHeader
+            title="筹码形态选股"
+            subtitle="chip-shape-stocks · 形态可切换，可选日期接口需 AI 客户端权限，当前使用上游默认日期"
+            icon={Radar}
+            extra={<SourceBadge status={chip.status} error={chip.error} updatedAt={chip.updatedAt} onRefresh={chip.refresh} loading={chip.loading} />}
+          />
+          <div className="mb-4 flex flex-wrap gap-2">
+            {([["double_peak", "双峰"], ["high_position_dense", "高位密集"], ["low_position_dense", "低位密集"], ["low_position_locked", "低位锁定"]] as const).map(([k, label]) => (
+              <button key={k} onClick={() => setChipShape(k)} className={cn("rounded-lg border px-3 py-1.5 text-[12px] transition-colors", chipShape === k ? "border-accent/40 bg-accent/12 text-accent" : "border-line text-mute hover:border-line-strong hover:text-white/85")}>{label}</button>
+            ))}
+          </div>
+          <LiveGate state={chip} emptyCheck={(d) => !d.length} emptyTitle="该形态下暂无符合条件的股票" height={200}>
             {(rows) => (
               <div className="space-y-2">
                 {rows.map((r, i) => <Link key={`${r.thscode}-${i}`} href={`/stock/${encodeURIComponent(r.thscode)}`} className="flex items-center justify-between rounded-lg border border-line px-4 py-2.5 text-[12.5px] text-white/85 hover:border-accent/30"><span>{r.name || r.thscode}</span><Badge tone="violet">{r.monitorLabel || "形态"}</Badge></Link>)}

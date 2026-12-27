@@ -1,6 +1,8 @@
-import type { FundProfile, NavPoint, ReturnRow, AllocItem, HoldingRow, ManagerInfo, HolderRow, DivRow, OfferingRow, CompanyInfo, FinTablePeriod, BacktestData, DiagYearScore, HolderStructure } from "@/lib/types";
+import type { FundProfile, NavPoint, ReturnRow, AllocItem, HoldingRow, ManagerInfo, HolderRow, DivRow, OfferingRow, CompanyInfo, FinTablePeriod, BacktestData, DiagYearScore, HolderStructure, Candle } from "@/lib/types";
+import type { FundVolatilityRow, FundReportDateOption } from "./types";
 import { pick, rows, data, firstObj, r2, nullableNum, toMs, fmtDateSafe } from "@/core/http/fields";
 import { num } from "@/lib/format";
+import { normalizeKline } from "@/modules/market/mapper";
 
 export function normalizeFundProfile(raw: any): FundProfile {
   const d = firstObj(raw);
@@ -313,4 +315,38 @@ export function normalizeBacktest(raw: any): BacktestData {
       profit: nullableNum(t.profit),
     })),
   };
+}
+
+/** 基金净值波动：仅保留上游给出 rsi 的基金，原值 0~1 不做换算 */
+export function normalizeNavVolatility(raw: any): FundVolatilityRow[] {
+  return rows(data(raw))
+    .map((o: any): FundVolatilityRow => ({ thscode: String(o.thscode ?? ""), rsi: nullableNum(o.rsi) }))
+    .filter((x) => x.thscode && x.rsi != null);
+}
+
+/** 股票/债券持仓报告日期：按报告期结束日倒序，缺失结束日期的记录不展示 */
+export function normalizeReportDates(raw: any): FundReportDateOption[] {
+  return rows(data(raw))
+    .map((o: any) => {
+      const endMs = num(o.end_date_ms, 0);
+      const endDate = endMs ? fmtDateSafe(endMs) : "--";
+      return {
+        label: `${endDate} 报告期`,
+        startMs: num(o.start_date_ms, 0),
+        endMs,
+        endDate: endDate === "--" ? "" : endDate,
+      };
+    })
+    .filter((x) => x.endDate)
+    .sort((a, b) => b.endMs - a.endMs);
+}
+
+/** 场内基金批量历史日线：按代码分组并复用 K 线校验，空组不展示 */
+export function normalizeFundKlineGroups(raw: any): { thscode: string; candles: Candle[] }[] {
+  return rows(data(raw))
+    .map((g: any) => ({
+      thscode: String(g?.thscode ?? ""),
+      candles: normalizeKline({ data: { item: g?.item ?? [] } }),
+    }))
+    .filter((g) => g.thscode && g.candles.length);
 }

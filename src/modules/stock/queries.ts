@@ -3,7 +3,8 @@ import { recentWeekday } from "@/domain/calendar";
 import { useLive } from "@/hooks/useLive";
 import type { Opts } from "@/hooks/useLive";
 import type { Quote } from "@/lib/types";
-import { normalizeAdjust, normalizeFinIndicators, normalizeStatements, normalizeStockSectors, normalizeValuations } from "./mapper";
+import type { StatementGroup, CapitalFlowSnapshot } from "./types";
+import { normalizeAdjust, normalizeCapitalFlowSnapshot, normalizeFinIndicators, normalizeStatementGroups, normalizeStatements, normalizeStockSectors, normalizeValuations } from "./mapper";
 import { normalizeAuction, normalizeFlow, normalizeIntraday, normalizeKline, normalizeSnapshot } from "@/modules/market/mapper";
 import { normalizeNoticeDetail, normalizeNotices, normalizeStockTimeline } from "@/modules/news/mapper";
 import { normalizeStockAnomaly, normalizeStockInstitution } from "@/modules/specials/mapper";
@@ -50,6 +51,19 @@ export function useStatements(code: string, kind: "income-statements" | "balance
   return useLive(`/api/a-share/financials/${kind}`, { thscode: code, period: "quarterly", limit: 8 }, [], normalizeStatements, opts);
 }
 
+export type StatementKind = "income-statements" | "balance-sheets" | "cash-flow-statements";
+
+/** 多股财务报表对比：单次最多 10 只，所有标的共用报告期与取数模式 */
+export function useStatementsBatch(codes: string[], kind: StatementKind, period: "annual" | "quarterly" = "annual", limit = 4, opts?: Opts) {
+  return useLive<StatementGroup[]>(
+    codes.length ? `/api/a-share/financials/${kind}-batch` : null,
+    { thscodes: codes.join(","), period, limit },
+    [],
+    normalizeStatementGroups,
+    opts,
+  );
+}
+
 export function useStockSectorMembership(code: string, opts?: Opts) {
   return useLive(code ? "/api/a-share-index/constituents/ths-index-list-by-stock" : null, { thscode: code }, [], normalizeStockSectors, opts);
 }
@@ -58,8 +72,9 @@ export function useNoticeDetail(seq: string | null, opts?: Opts) {
   return useLive(seq ? "/api/news/notice/detail" : null, { seq: seq ?? "" }, { seq: "", title: "", reportPeriod: "", items: [], interpretation: "" }, normalizeNoticeDetail, opts);
 }
 
-export function useCapitalFlowSnapshot(codes: string[]) {
-  return useLive(codes.length ? "/api/a-share/capital-flow/snapshot" : null, { thscodes: codes.join(",") }, [], normalizeFlow);
+/** 资金流向实时快照（单只 A 股，AI 客户端专用权限） */
+export function useCapitalFlowSnapshot(code: string, opts?: Opts) {
+  return useLive<CapitalFlowSnapshot | null>(code ? "/api/a-share/capital-flow/snapshot" : null, { thscode: code }, null, normalizeCapitalFlowSnapshot, opts);
 }
 
 export function useHighFrequencyIntraday(code: string, date?: string, opts?: Opts) {

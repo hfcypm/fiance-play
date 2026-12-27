@@ -70,3 +70,36 @@ export interface SessionTimeline {
   name: string;
   sessions: { label: string; start: string; end: string; kind: string }[];
 }
+
+export interface CompanyPositionRow {
+  date: string;
+  thscode: string;
+  varietyCode: string;
+  companyName: string;
+  volume: number;
+  volumeChange: number;
+  longPosition: number;
+  longPositionChange: number;
+  shortPosition: number;
+  shortPositionChange: number;
+  netPosition: number;
+  netPositionChange: number;
+  dayProfit: number | null;
+  yearProfit: number | null;
+  weekWinRate: number | null;
+  maxFunds: number | null;
+  yearProfitDays: number | null;
+  raw?: unknown;
+}
+
+export interface ContractHistoryData {
+  startDate: string;
+  endDate: string;
+  positions: CompanyPositionRow[];
+  averages: { date: string; longAvg: number | null; shortAvg: number | null }[];
+}
+
+export interface F10Indicator {
+  indicatorId: string;
+  observations: { date: string; value: number | null }[];
+}

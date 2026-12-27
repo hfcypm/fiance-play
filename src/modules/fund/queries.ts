@@ -3,7 +3,8 @@ import { checked, proxyGet } from "@/lib/client";
 import { useLive, useAsyncData } from "@/hooks/useLive";
 import type { Opts } from "@/hooks/useLive";
 import type { Quote, FundProfile, BacktestData } from "@/lib/types";
-import { normalizeAlloc, normalizeAllocHistory, normalizeBacktest, normalizeCompany, normalizeDividends, normalizeDrawdowns, normalizeFundDiagnostics, normalizeFundFinTables, normalizeFundNav, normalizeFundProfile, normalizeFundReturns, normalizeHolderStructure, normalizeHolders, normalizeHoldings, normalizeManagers, normalizeNavSnapshot, normalizeOfferings, normalizeStockHistory } from "./mapper";
+import { resolveRange } from "@/core/query/policy";
+import { normalizeAlloc, normalizeAllocHistory, normalizeBacktest, normalizeCompany, normalizeDividends, normalizeDrawdowns, normalizeFundDiagnostics, normalizeFundFinTables, normalizeFundKlineGroups, normalizeFundNav, normalizeFundProfile, normalizeFundReturns, normalizeHolderStructure, normalizeHolders, normalizeHoldings, normalizeManagers, normalizeNavSnapshot, normalizeNavVolatility, normalizeOfferings, normalizeReportDates, normalizeStockHistory } from "./mapper";
 import { normalizeFlow, normalizeKline, normalizeSnapshot } from "@/modules/market/mapper";
 import { normalizeNewsFlash } from "@/modules/news/mapper";
 
@@ -58,6 +59,10 @@ export function useFundDrawdowns(code: string, opts?: Opts) {
   return useLive(code ? "/api/fund/performance/drawdowns" : null, { thscode: code }, [], normalizeDrawdowns, opts);
 }
 
+export function useFundNavVolatility(codes: string[], opts?: Opts) {
+  return useLive(codes.length ? "/api/fund/performance/nav-volatility" : null, { thscodes: codes.join(",") }, [], normalizeNavVolatility, opts);
+}
+
 export function useFundIndicatorsHistorical(code: string, opts?: Opts) {
   return useLive<any[]>(code ? "/api/fund/performance/indicators-historical" : null, { thscode: code }, [], (r) => r?.data?.item ?? [], { ...opts, rangeDays: 365 });
 }
@@ -67,14 +72,12 @@ export function useFundHoldings(code: string, opts?: Opts) {
 }
 
 export function useFundStockReportDates(code: string) {
-  return useLive<{ label: string; startMs: number; endMs: number; endDate: string }[]>(code ? "/api/fund/portfolio/stock-report-dates" : null, { thscode: code, report_type: "quarter" }, [], (r) => (r?.data?.item ?? []).map((x: any) => {
-    const endDate = x.end_date_ms ? isoFromMs(Number(x.end_date_ms)) : "";
-    return { label: `${endDate} 报告期`, startMs: x.start_date_ms, endMs: x.end_date_ms, endDate };
-  }));
+  return useLive<{ label: string; startMs: number; endMs: number; endDate: string }[]>(code ? "/api/fund/portfolio/stock-report-dates" : null, { thscode: code, report_type: "quarter" }, [], normalizeReportDates);
 }
 
-function isoFromMs(ms: number): string {
-  return new Date(ms + 8 * 3600_000).toISOString().slice(0, 10);
+/** 债券持仓报告日期与股票持仓报告期独立，不能混用 */
+export function useFundBondReportDates(code: string) {
+  return useLive<{ label: string; startMs: number; endMs: number; endDate: string }[]>(code ? "/api/fund/portfolio/bond-report-dates" : null, { thscode: code, report_type: "quarter" }, [], normalizeReportDates);
 }
 
 export function useFundStockHistory(code: string, endDate: string) {
@@ -174,8 +177,33 @@ export function useFundMarketBatch(codes: string[]) {
   return useLive(codes.length ? "/api/fund/market/snapshot" : null, { thscode: codes.join(",") }, [], normalizeSnapshot);
 }
 
+/** 场内基金（ETF）日 K：接口要求必传 start/end，窗口最长 5 年，价格前复权 */
 export function useFundKline(code: string, opts?: Opts) {
-  return useLive(code ? "/api/fund/market/historical" : null, { thscode: code, interval: "1d" }, [], normalizeKline, { ...opts, rangeDays: 365 });
+  return useLive(code ? "/api/fund/market/historical" : null, { thscode: code, interval: "1d" }, [], normalizeKline, { ...opts, rangeDays: opts?.rangeDays ?? 365 });
+}
+
+/** 多只场内 ETF 归一化走势对比（起点 100），单次最多 10 只 */
+export function useFundKlineBatch(codes: string[], rangeDays = 180) {
+  const key = codes.slice().sort().join(",");
+  return useAsyncData<Record<string, { time: number; value: number }[]>>(
+    `fund-kline-batch:${key}:${rangeDays}`,
+    codes.length
+      ? async (signal) => {
+          const res = await proxyGet("/api/fund/market/historical-batch", { thscodes: codes.join(","), interval: "1d", ...resolveRange(rangeDays) }, signal);
+          checked(res);
+          const out: Record<string, { time: number; value: number }[]> = {};
+          for (const group of normalizeFundKlineGroups(res.raw)) {
+            const base = group.candles[0]?.close;
+            if (!base) continue;
+            out[group.thscode] = group.candles.map((c) => ({ time: c.time, value: Math.round((c.close / base) * 10000) / 100 }));
+          }
+          return out;
+        }
+      : null,
+    {},
+    undefined,
+    300_000,
+  );
 }
 
 export function useFundFinancials(code: string, opts?: Opts) {

@@ -46,7 +46,7 @@ tests/                          # Vitest 单测/集成测试 + Playwright 浏览
 | `src/server` | 接口登记校验、凭据、上游预算、重试、分页合并与缓存。禁止从客户端组件导入。 |
 | `src/components`、`src/hooks` | 通用展示、查询适配、主题与字号、本地自选。自选只有一个跨标签页监听器，清空只写一次。 |
 | `src/lib/{queries,normalize,types}.ts` | 历史导入路径的兼容出口，转发到各模块；新代码应直接引用模块内实现。 |
-| `src/lib/{client,endpoints,format,config}.ts` | 客户端请求封装、127 个上游端点目录、格式化函数和客户端存储键名。 |
+| `src/lib/{client,endpoints,format,config}.ts` | 客户端请求封装、130 个上游端点目录、格式化函数和客户端存储键名。 |
 
 ### 模块依赖规则
 
@@ -67,12 +67,12 @@ tests/                          # Vitest 单测/集成测试 + Playwright 浏览
 | 模块 | 主要职责 | 查询与面板 |
 | --- | --- | --- |
 | `market` | 行情快照、K 线、分时、资金流、竞价、涨跌宽度、指数/自选批量行情 | `useIndexQuotes`、`useStockQuotes`、`useBatchKline`、`useWatchlistQuotes`、`useAshareNames`、`useFullMarketQuotes`、`useMarketBreadth`；`normalizeSnapshot` 复用 `domain/quotes` |
-| `stock` | 个股详情、估值、除权、板块归属、公告/资讯、异动与机构、财务指标、三大报表、资金流历史、高频 | `useStockDetail`、`useFinIndicators`、`useStatements`、`useCapitalFlowHistorical`、`useHighFrequencyHistorical`；`FinancialPanel`、`HighFrequencyPanel` |
+| `stock` | 个股详情、估值、除权、板块归属、公告/资讯、异动与机构、财务指标、三大报表与多股批量对比、资金流历史与实时快照、高频 | `useStockDetail`、`useFinIndicators`、`useStatements`、`useStatementsBatch`、`useCapitalFlowHistorical`、`useCapitalFlowSnapshot`、`useHighFrequencyHistorical`；`FinancialPanel`、`HighFrequencyPanel` |
 | `indices` | 指数目录、快照合并、指数详情、成分股行情、新上概念 | `useIndexCatalog`、`useIndexCatalogWithQuotes`、`useIndexDetail`、`useIndexConstituentQuotes`、`useNewConcepts` |
-| `fund` | 基金概况、净值、收益/回撤、持仓、资产配置、持有人、分红、经理、公司、财务诊断、回测 | `useFundProfile`、`useFundNav`、`useFundHoldings`、`useFundBacktest` 等；`AllocationPanel`、`BacktestPanel`、`FundFinancePanel`、`HoldersPanel` |
-| `derivatives` | 期货/期权品种、合约、K 线、分时、持仓、基差、仓单、交易日程 | `useFutures*`、`useOptions*` 系列钩子 |
-| `specials` | 涨停统计与涨跌停池、连板天梯、龙虎榜、热股榜、异动监控、竞价、筹码、成交额预测、飙升榜、营业部 | `useLimitStats`、`useDragonTiger`、`useHotList`、`useAuctionSnapshot` 等；`LimitPanel` |
-| `news` | 7×24 快讯、公告、专题、事件库、异动分析、文章详情 | `useNewsFlash`、`useTopics`、`useEvents`、`useAnomalyAnalysis`、`useArticle`；`useFlashFeed` |
+| `fund` | 基金概况、净值、收益/回撤、净值波动、场内 K 线与批量对比、股票/债券独立报告期持仓、资产配置、持有人、分红、经理、公司、财务诊断、回测 | `useFundProfile`、`useFundNav`、`useFundNavVolatility`、`useFundKline`、`useFundKlineBatch`、`useFundBondReportDates`、`useFundHoldings`、`useFundBacktest` 等；`AllocationPanel`、`BacktestPanel`、`FundFinancePanel`、`HoldersPanel` |
+| `derivatives` | 期货/期权品种、合约、K 线、分时、品种/公司持仓、公司合约历史持仓、F10 指标、基差、仓单、交易日程 | `useFutures*`、`useOptions*` 系列钩子；含 `useFuturesCompanies`、`useFuturesCompanyVarietyPositions`、`useFuturesContractHistorical`、`useFuturesF10` |
+| `specials` | 涨停统计与涨跌停池、连板天梯、龙虎榜、热股榜、异动监控、竞价、筹码形态切换、成交额预测、飙升榜、营业部 | `useLimitStats`、`useDragonTiger`、`useHotList`、`useAuctionSnapshot`、`useChipShape` 等；`LimitPanel` |
+| `news` | 7×24 快讯（首屏列表 + 增量刷新）、公告、专题、事件库、异动分析、文章详情 | `useNewsFlash`、`useTopics`、`useEvents`、`useAnomalyAnalysis`、`useArticle`；`useFlashFeed`、`latestFlashCursor` |
 | `ipo` | A 股新股申购日历、港股新股列表/认购/发行详情 | `useIpoCalendar`、`useHkIpo`、`useHkApplication`、`useHkIssueDetail` |
 | `meta` | 标的搜索/目录、交易日历、最近交易日 | `useTickerSearch`、`useTickerList`、`useTradingCalendar`、`useLatestTradingDay` |
 
@@ -108,7 +108,8 @@ tests/                          # Vitest 单测/集成测试 + Playwright 浏览
 | `/financials/`、`/portfolio/`、`/profile/`、`/managers/` | 1 小时 | 财务、持仓、基金概况、经理资料 |
 | 含 `historical`、以 `/daily` 结尾、以 `/performance/nav` 结尾 | 5 分钟 | 历史 K 线、日频数据、净值 |
 | 其他默认 | 15 秒 | 实时快照类接口 |
-| `useAsyncData` 未显式指定 | 15 秒 | 名称目录查询显式传 12 小时 |
+| `useAsyncData` 未显式指定 | 15 秒 | 名称目录查询显式传 12 小时；批量基金 K 线显式传 5 分钟 |
+| 数据导出下载链接 | 不缓存 | 页面按次直接请求预签名链接，不进入 TanStack Query 缓存 |
 
 - `gcTime` 为 10 分钟：无订阅的查询在内存中保留 10 分钟后回收。
 - 缓存可复用时间（`staleTime`）与主动轮询间隔（`refreshMs`）是两个独立概念。
@@ -122,7 +123,7 @@ tests/                          # Vitest 单测/集成测试 + Playwright 浏览
   - 北京时间工作日 9:15–11:35、13:00–15:05 按请求间隔执行。
   - 其他时段自动拉长间隔，上限 15 分钟；临近 9:15 或 13:00 时按剩余时间逐步缩短。
   - 只按“工作日 + 常规时段”估算，不识别法定节假日；周末仍按最长 15 分钟间隔轮询。期货、期权和 7×24 快讯不受此规则影响。
-- 快讯轮询只在快讯页签开启（15 秒）；其他页签不轮询。
+- 快讯轮询只在快讯页签开启（15 秒）：首屏用 `flash/list` 拉取列表，之后用最新已知记录的 `seq + create_time_ms`（同一条记录，且时间可被 1000 整除）调用 `flash/refresh` 增量刷新并去重；游标不合法时不发起刷新。其他页签不轮询，也不再对列表做全量轮询。
 - 请求取消：客户端把 `AbortSignal` 传给 `fetch`；调用方取消或组件卸载时未完成请求可中止。全市场共享快照不因单个浏览器断开而取消，以聚合总时限为准。
 
 ### 2.4 数据状态模型
@@ -146,11 +147,11 @@ tests/                          # Vitest 单测/集成测试 + Playwright 浏览
 
 ### 2.5 按需加载与请求合并
 
-- **个股详情**：`useStockDetail(code, undefined, adjust, tab)` 中，`kline`/`adjust` 仅在 `quote` 标签启用，`flow` 仅在 `fund` 标签启用，`notices`/`timeline` 仅在 `notice` 标签启用，`abnormal`/`institution` 仅在 `event` 标签启用；财报与高频面板只在对应标签挂载；资金流历史仅在 `fund` 标签启用。估值、竞价等轻量请求仍随详情加载。
-- **基金详情**：概况、净值、净值快照始终加载；收益与回撤、持仓、分红、经理、公司、财务与诊断、回测按标签启用或挂载；`BacktestPanel` 通过 `active` 控制指标查询，回测结果仅在参数有效、标签激活且 `thscode` 匹配时请求。
+- **个股详情**：`useStockDetail(code, undefined, adjust, tab)` 中，`kline`/`adjust` 仅在 `quote` 标签启用，`flow` 仅在 `fund` 标签启用，`notices`/`timeline` 仅在 `notice` 标签启用，`abnormal`/`institution` 仅在 `event` 标签启用；财报与高频面板只在对应标签挂载；资金流历史与实时快照仅在 `fund` 标签启用；多股批量财报仅在 `financials` 标签内、点击查询后按已提交代码列表请求。估值、竞价等轻量请求仍随详情加载。
+- **基金详情**：概况、净值、净值快照始终加载；收益/回撤/净值波动、场内 K 线、持仓（股票与债券报告期分别按当前模式请求）、分红、经理、公司、财务与诊断、回测按标签启用或挂载；`BacktestPanel` 通过 `active` 控制指标查询，回测结果仅在参数有效、标签激活且 `thscode` 匹配时请求。
 - **特色数据**：涨停统计/涨跌停池/连板天梯/龙虎榜/热股榜/异动监控/竞价/筹码/预测/飙升榜/营业部/异动分析均按 `tab` 启用；涨停统计仅在 `limit` 标签开启 60 秒轮询。
 - **资讯中心**：快讯查询仅在 `flash` 标签启用并 15 秒轮询；专题、事件按对应标签启用；异动分析按 `anomaly` 标签启用。快讯翻页使用 `AbortController`，切换频道会取消旧分页请求，已加载的历史分页状态绑定频道，避免旧频道内容混入。
-- **期货/期权详情**：期货的基差/主力基差、仓单、交易日程、合约持仓按标签启用；期权核心详情、K 线、分时、交易时段随详情加载。
+- **期货/期权详情**：期货的基差/主力基差、仓单、交易日程、合约持仓、公司合约历史持仓（含公司列表）按标签启用；期权核心详情、K 线、分时、交易时段随详情加载。期货列表页的公司品种持仓按所选品种与交易日请求，F10 指标为 AI 客户端专用权限并明确展示受限状态。
 - **合并与降级**：同一端点、同一参数只保留一份原始响应缓存；首页只请求 `/api/stock-board?mode=breadth` 获取涨跌摘要，不下载全市场明细；只有行情缺少名称时才补拉名称目录；指数目录与快照分别请求后在前端合并，不重复请求同一快照。
 
 ## 3. 数据模型与业务规则
@@ -214,7 +215,7 @@ tests/                          # Vitest 单测/集成测试 + Playwright 浏览
 ### 3.4 校验策略
 
 - 严格校验（Zod）：客户端响应信封、行情快照行结构、全市场分页 `item/total`、名称目录、涨跌宽度摘要。
-- 兼容解析：其他业务域的上游字段异构且历史包袱较多，`mapper.ts` 仍使用 `any` + `rows / data / pick / nullableNum` 等宽松解析；新增字段必须补样本测试，逐步把高风险字段迁到严格 Schema。
+- 兼容解析：其他业务域的上游字段异构且历史包袱较多，`mapper.ts` 仍使用 `any` + `rows / data / pick / nullableNum` 等宽松解析；新增字段必须补样本测试，逐步把高风险字段迁到严格 Schema。新增映射（债券/股票报告期、净值波动、批量基金 K 线、批量财报、资金流快照、公司持仓/合约历史、F10、快讯游标）均已有边界样本测试。
 - 公共解析函数位于 `core/http/fields.ts`；数值、日期、时间的格式化位于 `lib/format.ts`。格式化函数遇到缺失值统一展示 `--`，不把 `null` 当 0。
 
 ## 4. 服务端访问层与全市场聚合
@@ -260,14 +261,15 @@ tests/                          # Vitest 单测/集成测试 + Playwright 浏览
 | `/stock/[code]` | 个股详情 | 快照、日 K（前/后/不复权）、分时、三大报表、财务指标、估值、除权、板块归属与成分、公告与详情、机构席位、资金流与高频（按标签） |
 | `/watchlist` | 自选股 | 本地自选 + 快照行情 |
 | `/indices` `/indices/[code]` | 指数与板块 | 指数目录（四类标签）+ 快照合并、主要指数、新上概念（2004）、成分股行情、K 线、资金流（2004） |
-| `/fund` `/fund/[code]` | 公募基金 | 目录分页、全市场搜索、净值、QDII 额度、概况/费率/持仓/持有人/分红/经理/财务诊断/在线回测（按标签加载） |
-| `/futures` `/futures/[code]` | 期货 | 品种主力行情、五种合约目录、K 线/分时、基差、仓单、持仓、交易日程（按标签加载） |
+| `/fund` `/fund/[code]` | 公募基金 | 目录分页、全市场搜索、净值、净值波动 RSI、场内 ETF 日 K 与多 ETF 归一化对比、QDII 额度、概况/费率/持仓（股票与债券独立报告期）/持有人/分红/经理/财务诊断/在线回测（按标签加载） |
+| `/futures` `/futures/[code]` | 期货 | 品种主力行情、五种合约目录、公司品种日持仓、K 线/分时、基差、仓单、品种与合约持仓、公司合约历史持仓、交易日程、F10 权限提示（按标签加载） |
 | `/options` `/options/[code]` | 期权 | 品种与合约分页、合约要素、日 K/分时、交易时段 |
-| `/specials` | 特色数据 | 涨停/跌停/炸板池、连板天梯、涨停统计、龙虎榜、热股榜与趋势、飙升榜、竞价风向/机会、营业部、异动监控与分析、筹码与成交额预测（2004）；按标签启用 |
-| `/news` | 资讯中心 | 快讯六栏目 + seq 游标分页、按日分组时间轴、文章正文弹层、专题、事件库（2004）、异动分析日期范围；按标签启用 |
+| `/specials` | 特色数据 | 涨停/跌停/炸板池、连板天梯、涨停统计、龙虎榜、热股榜与趋势、飙升榜、竞价风向/机会、营业部、异动监控与分析、筹码形态切换（可选日期 2004）与成交额预测（2004）；按标签启用 |
+| `/news` | 资讯中心 | 快讯六栏目 + seq 游标分页 + seq/create_time_ms 增量刷新、按日分组时间轴、文章正文弹层、专题、事件库（2004）、异动分析日期范围；按标签启用 |
 | `/ipo` | 新股申购 | `sh_sz / bj` 市场 × `subscribable / upcoming / awaiting_listing` 状态、交易日历 |
 | `/hk` | 港股新股 | 认购中/待上市日历、发行详情、递表记录分页 |
-| `/api` | API 浏览器 | 127 端点目录、示例参数一键填入、真实调用与 JSON 展示（调试用途，公网部署需限制访问） |
+| `/dump` | 数据导出 | 3 类全市场 Parquet 预签名下载链接按需获取（约 5 分钟有效，不缓存） |
+| `/api` | API 浏览器 | 130 端点目录、示例参数一键填入、真实调用与 JSON 展示（调试用途，公网部署需限制访问） |
 | `/settings` | 设置 | 会话 Key 管理、连通性测试、主题、字号、权限边界说明 |
 
 ## 6. 主题、字号与本地状态
@@ -316,16 +318,16 @@ npm start
 ```
 
 - `npm run lint` 使用 ESLint CLI（Next.js 16 已移除 `next lint`），脚本为 `eslint src tests --max-warnings=0`。
-- 单元/集成测试（Vitest，共 19 项）：
-  - `tests/domain.test.ts`（12 项）：行情缺失值不推算、真实零值与基金精度、快照结构异常、涨跌宽度分母、缺失开盘价 K 线过滤、快讯/专题不补时间、北京时间切日与星期、跨年报告期、休市记录与未来日期过滤、查询键参数顺序、日额度与瞬时限流区分、A 股非交易时段降频。
-  - `tests/board.test.ts`（7 项）：127 个目录示例均可通过准入、未登记路径/重复参数被拒、超过 7 页仍完整且并发 ≤ 3、无 `total` 时短页结束、丢页/重复页/格式错误页被拒、同凭据并发合并且换凭据不复用、摘要不拉名称、权限错误与日额度不自动重试、`FINANCE_REQUIRE_CLIENT_KEY=1` 生效。
-- 浏览器回归（Playwright，7 项）：在独立生产服务上拦截所有数据请求并返回固定 100ms 延迟的确定性响应，隔离真实 Key，验证：
+- 单元/集成测试（Vitest，共 28 项）：
+  - `tests/domain.test.ts`（21 项）：行情缺失值不推算、真实零值与基金精度、快照结构异常、涨跌宽度分母、缺失开盘价 K 线过滤、快讯/专题不补时间、北京时间切日与星期、跨年报告期、休市记录与未来日期过滤、查询键参数顺序、日额度与瞬时限流区分、A 股非交易时段降频、交易所状态判断，以及新增的报告期排序、净值波动口径、批量基金 K 线分组、批量财报分组、资金流快照缺失档位、期货公司持仓与合约历史均价、F10 指标聚合、快讯增量游标与去重合并。
+  - `tests/board.test.ts`（7 项）：130 个目录示例均可通过准入（含 3 个数据导出端点）、未登记路径/重复参数被拒、超过 7 页仍完整且并发 ≤ 3、无 `total` 时短页结束、丢页/重复页/格式错误页被拒、同凭据并发合并且换凭据不复用、摘要不拉名称、权限错误与日额度不自动重试、`FINANCE_REQUIRE_CLIENT_KEY=1` 生效。
+- 浏览器回归（Playwright，9 项）：在独立生产服务上拦截所有数据请求并返回固定 100ms 延迟的确定性响应，隔离真实 Key，验证：
   1. 个股/基金详情页 2 秒静置请求预算与按需加载（个股 8 次、基金 6 次；未激活标签不请求对应接口；切换标签后仅首次请求）；
   2. 首页只请求宽度摘要，指数与日历请求合并；
   3. 刷新失败显示旧行情并标注“刷新失败 · 上次成功”；
   4. 快讯时间未知与切换频道拒绝旧分页回填；
   5. 切换复权只重新加载对应历史曲线；
-  6. 其余业务页在空数据下均可挂载且无运行时异常。
+  6. 其余业务页（含 `/dump`）在空数据下均可挂载且无运行时异常。
 - `.github/workflows/check.yml` 在 push / pull_request 上执行同一套步骤：Node 22 → `npm ci` → `npm run check` → `npm run build` → 安装 Chromium → `npm run test:e2e`，超时 15 分钟。
 - 浏览器测试结果不等同于线上真实性能或服务商权限实测；它验证的是请求行为、状态展示和回归边界。
 
@@ -352,6 +354,8 @@ npm start
 - 部分详情页的轻量请求仍随首屏加载（如个股估值/竞价/板块、基金概况/净值、期权核心数据）；后续如需进一步压缩首屏请求，可按同样方式加 `enabled` 或面板拆分。
 - 轮询降频只按北京时间工作日时段估算，不识别法定节假日；周末按最长 15 分钟轮询。
 - 无账户体系、无服务端持久化、无 WebSocket 推送；自选与偏好仅保存在浏览器本地。
+- 全市场数据导出返回的预签名链接有效期约 5 分钟，不能持久化；日 K dump 为未复权数据，复权需结合复权因子在本地计算。
+- 仍有 3 个上游 AI 客户端专用端点无法取数：资金流实时快照（已修正单只 `thscode` 参数并在个股资金面展示权限提示）、筹码形态可选日期（筹码页保留默认日期并标注受限）、期货 F10 指标历史（已修正 `indicator_ids/start_date/end_date` 参数并展示权限提示）。
 - 可观测性目前只有服务端结构化日志与请求 ID；尚未接入指标、链路追踪或前端异常平台。
 
 ### 本次改造对照
@@ -364,5 +368,5 @@ npm start
 | 查询层 | 自研两套请求 Hook，逻辑分散 | TanStack Query 统一缓存、去重、取消、轮询与重试策略 |
 | 服务端 | 固定最多 7 页、任意页失败可能整批失败、缓存未按凭据隔离 | 动态分页 + 完整性校验 + 并发上限 + 总时限 + 按凭据隔离缓存与限额；新增轻量 `breadth` 摘要 |
 | 模块结构 | `queries.ts` 933 行、`normalize.ts` 1279 行、页面超大 | 9 个业务域拆分查询/映射/类型/面板，`domain/` 与 `core/` 承担公共规则 |
-| 工程质量 | `next lint` 在 Next 16 不可用，无业务测试 | ESLint CLI、Vitest 19 项、Playwright 7 项、GitHub Actions CI |
+| 工程质量 | `next lint` 在 Next 16 不可用，无业务测试 | ESLint CLI、Vitest 28 项、Playwright 9 项、GitHub Actions CI |
 | 安全与隐私 | 客户端 Key 长期存 localStorage，文章用正则清洗 | 会话级 sessionStorage、保存后重置缓存、`FINANCE_REQUIRE_CLIENT_KEY`、DOMPurify 白名单清洗、凭据隔离缓存 |

@@ -140,3 +140,16 @@ export interface HolderStructure {
   holderCount: number;
   avgShare: number;
 }
+
+export interface FundVolatilityRow {
+  thscode: string;
+  /** 上游最新净值波动 RSI 原值，0~1 比例、四位小数（与历史指标 rsi_pct 相差 100 倍） */
+  rsi: number | null;
+}
+
+export interface FundReportDateOption {
+  label: string;
+  startMs: number;
+  endMs: number;
+  endDate: string;
+}

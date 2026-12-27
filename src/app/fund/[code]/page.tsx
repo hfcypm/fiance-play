@@ -3,12 +3,12 @@
 import React from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft, ChevronRight, PieChart, TrendingUp, BarChart3, Users, Banknote, Wallet, Activity, Building2, CircleDollarSign, Gauge, FlaskConical, X } from "lucide-react";
+import { ArrowLeft, ChevronRight, PieChart, TrendingUp, BarChart3, Users, Banknote, Wallet, Activity, Building2, CircleDollarSign, Gauge, FlaskConical, X, CandlestickChart } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { fmtMoney, fmtPct, fmtNum } from "@/lib/format";
-import { Card, SectionHeader, KV, SourceBadge, Badge, LiveGate, Tabs } from "@/components/ui";
-import { LineChart } from "@/components/charts";
-import { useFundProfile, useFundNav, useFundReturns, useFundHoldings, useFundManagers, useFundDividends, useFundMarket, useFundDrawdowns, useFundNews, useFundCompany, useFundStockReportDates, useFundStockHistory, useFundBondHistory, useFundManagerPerformance, useFundManagerStyle, useFundManagerExperience, useFundNavSnapshot, useFundIndicatorsHistorical } from "@/lib/queries";
+import { Card, SectionHeader, KV, SourceBadge, Badge, LiveGate, Tabs, ProgressBar } from "@/components/ui";
+import { CandleChart, LineChart } from "@/components/charts";
+import { useFundProfile, useFundNav, useFundReturns, useFundHoldings, useFundManagers, useFundDividends, useFundMarket, useFundDrawdowns, useFundNews, useFundCompany, useFundStockReportDates, useFundBondReportDates, useFundStockHistory, useFundBondHistory, useFundManagerPerformance, useFundManagerStyle, useFundManagerExperience, useFundNavSnapshot, useFundIndicatorsHistorical, useFundNavVolatility, useFundKline } from "@/lib/queries";
 import { BacktestPanel } from "@/modules/fund/components/BacktestPanel";
 import { FundFinancePanel } from "@/modules/fund/components/FundFinancePanel";
 import { AllocationPanel } from "@/modules/fund/components/AllocationPanel";
@@ -17,6 +17,7 @@ import { HoldersPanel } from "@/modules/fund/components/HoldersPanel";
 const TABS = [
   { key: "overview", label: "概况", icon: PieChart },
   { key: "performance", label: "收益走势", icon: TrendingUp },
+  { key: "market", label: "场内行情", icon: CandlestickChart },
   { key: "holdings", label: "持仓", icon: BarChart3 },
   { key: "allocation", label: "资产配置", icon: Wallet },
   { key: "holders", label: "持有人", icon: Users },
@@ -39,17 +40,22 @@ export default function FundDetailPage() {
   const [reportEndDate, setReportEndDate] = React.useState("");
   const [managerIdSel, setManagerIdSel] = React.useState("");
   const [showCompany, setShowCompany] = React.useState(false);
+  const [klineDays, setKlineDays] = React.useState(365);
 
   const prof = useFundProfile(code);
   const nav = useFundNav(code, navRange);
   const navSnap = useFundNavSnapshot(code ? [code] : []);
   const returns = useFundReturns(tab === "performance" ? code : "");
   const drawdowns = useFundDrawdowns(tab === "performance" ? code : "");
+  const volatility = useFundNavVolatility(tab === "performance" ? [code] : []);
+  const kline = useFundKline(tab === "market" ? code : "", { rangeDays: klineDays });
   const holdings = useFundHoldings(tab === "holdings" && holdMode === "current" ? code : "");
   const dividends = useFundDividends(tab === "dividend" ? code : "");
   const market = useFundMarket(tab === "overview" ? code : "");
   const news = useFundNews(tab === "overview" ? code : "");
-  const reportDates = useFundStockReportDates(tab === "holdings" && holdMode !== "current" ? code : "");
+  const stockDates = useFundStockReportDates(tab === "holdings" && holdMode === "stock" ? code : "");
+  const bondDates = useFundBondReportDates(tab === "holdings" && holdMode === "bond" ? code : "");
+  const reportDates = holdMode === "bond" ? bondDates : stockDates;
   const activeEndDate = reportEndDate || reportDates.data[0]?.endDate || "";
   const stockHist = useFundStockHistory(tab === "holdings" && holdMode === "stock" ? code : "", holdMode === "stock" ? activeEndDate : "");
   const bondHist = useFundBondHistory(tab === "holdings" && holdMode === "bond" ? code : "", holdMode === "bond" ? activeEndDate : "");
@@ -213,6 +219,32 @@ export default function FundDetailPage() {
               </LiveGate>
             </Card>
           </div>
+          <Card className="p-5">
+            <SectionHeader
+              title="净值波动 RSI（最新）"
+              subtitle="nav-volatility · 上游原值 0–1 比例，与历史指标 rsi_pct 相差 100 倍"
+              icon={Activity}
+              extra={<SourceBadge status={volatility.status} error={volatility.error} updatedAt={volatility.updatedAt} onRefresh={volatility.refresh} loading={volatility.loading} />}
+            />
+            <LiveGate state={volatility} emptyCheck={(rows) => !rows.some((r) => r.thscode === code)} emptyTitle="上游未返回该基金的净值波动指标" height={80}>
+              {(rows) => {
+                const row = rows.find((r) => r.thscode === code);
+                if (!row || row.rsi == null) return null;
+                return (
+                  <div className="flex flex-wrap items-center gap-5">
+                    <div>
+                      <div className="tnum text-[30px] font-bold leading-none text-white">{row.rsi.toFixed(4)}</div>
+                      <div className="mt-1 text-[10.5px] text-faint">RSI 原值（0–1）</div>
+                    </div>
+                    <div className="min-w-52 flex-1">
+                      <ProgressBar value={row.rsi * 100} max={100} />
+                      <div className="mt-1.5 flex justify-between text-[10.5px] text-faint"><span>0 低波动</span><span>1 高波动</span></div>
+                    </div>
+                  </div>
+                );
+              }}
+            </LiveGate>
+          </Card>
           {latestIndHist && (
             <Card className="p-5">
               <SectionHeader title="历史行情衍生指标（最新一期）" icon={Gauge} extra={<SourceBadge status={indicatorsHist.status} error={indicatorsHist.error} updatedAt={indicatorsHist.updatedAt} onRefresh={indicatorsHist.refresh} loading={indicatorsHist.loading} />} />
@@ -226,6 +258,30 @@ export default function FundDetailPage() {
         </>
       )}
 
+      {tab === "market" && (
+        <Card className="p-5">
+          <SectionHeader
+            title={`场内日 K 线 · ${pReady ? p.name : code}`}
+            subtitle="仅场内 ETF 支持 · 前复权口径 · 查询窗口最长 5 年"
+            icon={CandlestickChart}
+            extra={
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                <Tabs
+                  size="sm"
+                  tabs={[{ key: "90", label: "近3月" }, { key: "180", label: "近6月" }, { key: "365", label: "近1年" }, { key: "1095", label: "近3年" }, { key: "1825", label: "近5年" }]}
+                  active={String(klineDays)}
+                  onChange={(k) => setKlineDays(Number(k))}
+                />
+                <SourceBadge status={kline.status} error={kline.error} updatedAt={kline.updatedAt} onRefresh={kline.refresh} loading={kline.loading} />
+              </div>
+            }
+          />
+          <LiveGate state={kline} emptyCheck={(d) => !d.length} emptyTitle="该基金暂无场内 K 线数据" emptyHint="场内基金历史日线仅支持 ETF；开放式基金（.OF）无场内行情。" height={280}>
+            {(candles) => <CandleChart candles={candles} height={380} showVolume />}
+          </LiveGate>
+        </Card>
+      )}
+
       {tab === "holdings" && (
         <Card className="p-5">
           <SectionHeader
@@ -234,7 +290,7 @@ export default function FundDetailPage() {
             icon={BarChart3}
             extra={
               <div className="flex flex-wrap items-center gap-2">
-                <Tabs size="sm" tabs={[{ key: "current", label: "当前重仓" }, { key: "stock", label: "历史股票" }, { key: "bond", label: "历史债券" }]} active={holdMode} onChange={(k) => setHoldMode(k as "current" | "stock" | "bond")} />
+                <Tabs size="sm" tabs={[{ key: "current", label: "当前重仓" }, { key: "stock", label: "历史股票" }, { key: "bond", label: "历史债券" }]} active={holdMode} onChange={(k) => { setHoldMode(k as "current" | "stock" | "bond"); setReportEndDate(""); }} />
                 {holdMode !== "current" && (
                   <select value={activeEndDate} onChange={(e) => setReportEndDate(e.target.value)} className="rounded-lg border border-line bg-ink-900 px-2 py-1 text-[12px] text-white">
                     {reportDates.data.map((r) => <option key={r.endDate} value={r.endDate}>{r.label}</option>)}

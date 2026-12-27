@@ -1,11 +1,12 @@
 "use client";
 import React from "react";
 import { proxyGet } from "@/lib/client";
-import { normalizeNewsFlash } from "./mapper";
+import { latestFlashCursor, mergeFlashItems, normalizeNewsFlash } from "./mapper";
 import { friendlyApiError } from "@/core/http/errors";
 import type { NewsItem } from "./types";
 
 const FLASH_PAGE_SIZE = 20;
+const REFRESH_INTERVAL = 15_000;
 
 const TZ8 = 8 * 3600_000;
 const WEEKDAYS = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
@@ -24,27 +25,79 @@ export function dayHeader(ms: number | null, todayKey: string, yesterdayKey: str
   return { key, tag: md, sub: wd, isToday: false };
 }
 
-export function useFlashFeed(channel: number, current: NewsItem[]) {
+export function useFlashFeed(channel: number, current: NewsItem[], active = true) {
   // 通过 seq 游标向更早的历史快讯翻页，追加在首屏数据之后
   const [history, setHistory] = React.useState<{ channel: number; rows: NewsItem[] }>({ channel, rows: [] });
+  const [live, setLive] = React.useState<{ channel: number; rows: NewsItem[] }>({ channel, rows: [] });
   const [loadingMore, setLoadingMore] = React.useState(false);
   const [moreError, setMoreError] = React.useState<string | null>(null);
+  const [refreshError, setRefreshError] = React.useState<string | null>(null);
   const [hasMore, setHasMore] = React.useState(true);
   const pagination = React.useRef<AbortController | null>(null);
   React.useEffect(() => {
     setLoadingMore(false);
     setHistory({ channel, rows: [] });
+    setLive({ channel, rows: [] });
     setHasMore(true);
     setMoreError(null);
+    setRefreshError(null);
     return () => { pagination.current?.abort(); };
   }, [channel]);
 
   const feed = React.useMemo(() => {
-    const map = new Map<string, NewsItem>();
-    if (channel === history.channel) for (const n of history.rows) map.set(n.seq || n.id, n);
-    for (const n of current) map.set(n.seq || n.id, n);
-    return Array.from(map.values()).sort((a, b) => (b.time ?? 0) - (a.time ?? 0));
-  }, [current, channel, history]);
+    const historyRows = channel === history.channel ? history.rows : [];
+    const liveRows = channel === live.channel ? live.rows : [];
+    return mergeFlashItems(current, historyRows, liveRows);
+  }, [current, channel, history, live]);
+
+  const cursor = React.useMemo(() => latestFlashCursor(feed), [feed]);
+  const cursorSeq = cursor?.seq ?? "";
+  const cursorTime = cursor?.createTimeMs ?? 0;
+
+  // 增量刷新：用最新已知记录的 seq + create_time_ms 拉取新快讯，替代全量轮询列表
+  React.useEffect(() => {
+    if (!active || !cursorSeq || !cursorTime) return;
+    let stopped = false;
+    let timer: number | undefined;
+    let controller: AbortController | null = null;
+    const tick = async () => {
+      controller = new AbortController();
+      try {
+        const res = await proxyGet(
+          "/api/news/flash/refresh",
+          { tag_id: channel, seq: cursorSeq, create_time_ms: cursorTime },
+          controller.signal,
+        );
+        if (stopped || controller.signal.aborted) return;
+        if (!res.ok) {
+          setRefreshError(friendlyApiError(res.code, res.message));
+        } else {
+          setRefreshError(null);
+          const incoming = normalizeNewsFlash(res.raw);
+          if (incoming.length) {
+            setLive((prev) => {
+              const rows = prev.channel === channel ? prev.rows : [];
+              const known = new Set(rows.map((n) => n.seq || n.id));
+              const added = incoming.filter((n) => !known.has(n.seq || n.id));
+              return added.length ? { channel, rows: [...added, ...rows] } : prev;
+            });
+          }
+        }
+      } catch (err) {
+        if (!stopped && !(err instanceof DOMException && err.name === "AbortError")) {
+          setRefreshError(err instanceof Error ? err.message : "快讯增量刷新失败");
+        }
+      } finally {
+        if (!stopped) timer = window.setTimeout(tick, REFRESH_INTERVAL);
+      }
+    };
+    timer = window.setTimeout(tick, REFRESH_INTERVAL);
+    return () => {
+      stopped = true;
+      if (timer) window.clearTimeout(timer);
+      controller?.abort();
+    };
+  }, [active, channel, cursorSeq, cursorTime]);
 
   // 按自然日（北京时间）分组，便于区分今天 / 昨天 / 更早的资讯
   const todayKey = dayKeyOf(Date.now());
@@ -97,5 +150,5 @@ export function useFlashFeed(channel: number, current: NewsItem[]) {
     }
   };
 
-  return { groups, feed, todayKey, yesterdayKey, hasMore, loadingMore, loadMoreFlash, moreError, cancelPage: () => pagination.current?.abort() };
+  return { groups, feed, todayKey, yesterdayKey, hasMore, loadingMore, loadMoreFlash, moreError, refreshError, cancelPage: () => pagination.current?.abort() };
 }

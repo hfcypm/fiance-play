@@ -124,7 +124,7 @@ test('详情页切换复权只重新加载对应历史曲线', async ({ page }) 
 
 test('其他业务页以空数据挂载及路由切换不抛异常', async ({ page }) => {
   const trace = await simulate(page);
-  for (const path of ['/market', '/indices', '/indices/000001.SH', '/specials', '/fund', '/futures', '/futures/CU2701.SHF', '/options', '/options/10012163.SH', '/hk', '/ipo', '/watchlist', '/api', '/settings']) {
+  for (const path of ['/market', '/indices', '/indices/000001.SH', '/specials', '/fund', '/futures', '/futures/CU2701.SHF', '/options', '/options/10012163.SH', '/hk', '/ipo', '/watchlist', '/dump', '/api', '/settings']) {
     const response = await page.goto(path);
     expect(response?.status(), path).toBe(200);
     await page.waitForTimeout(320);

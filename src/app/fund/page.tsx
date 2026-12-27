@@ -7,7 +7,7 @@ import { cn } from "@/lib/cn";
 import { fmtMoney, fmtPct } from "@/lib/format";
 import { Card, PageHeader, SectionHeader, Tabs, SourceBadge, LiveGate, Badge } from "@/components/ui";
 import { LineChart } from "@/components/charts";
-import { useFundProfile, useFundReturns, useFundHoldings, useFundNav, useFundOfferings, useEtfFlow, useFundQuota, useFundQuotaSummary, useTickerList, useTickerSearch, useFundProfilesBatch, useFundNavSnapshot } from "@/lib/queries";
+import { useFundProfile, useFundReturns, useFundHoldings, useFundNav, useFundOfferings, useEtfFlow, useFundQuota, useFundQuotaSummary, useTickerList, useTickerSearch, useFundProfilesBatch, useFundNavSnapshot, useFundKlineBatch } from "@/lib/queries";
 import type { FundProfile } from "@/lib/types";
 
 const FEATURED_CODES = [
@@ -16,6 +16,15 @@ const FEATURED_CODES = [
 ];
 const NAV_RANGES = [{ k: "month", l: "近1月" }, { k: "tmonth", l: "近3月" }, { k: "hyear", l: "近6月" }, { k: "year", l: "近1年" }];
 const QDII_TABS = [{ k: '["remen"]', l: "热门 QDII" }, { k: '["nazhi100"]', l: "纳斯达克100" }];
+const ETF_COMPARE = [
+  { code: "510300.SH", label: "沪深300ETF" },
+  { code: "510500.SH", label: "中证500ETF" },
+  { code: "159915.SZ", label: "创业板ETF" },
+  { code: "588000.SH", label: "科创50ETF" },
+  { code: "510050.SH", label: "上证50ETF" },
+  { code: "512880.SH", label: "证券ETF" },
+];
+const COMPARE_COLORS = ["#22d3ee", "#818cf8", "#f5a623", "#f43f5e", "#10b981", "#a78bfa"];
 
 export default function FundPage() {
   const [q, setQ] = React.useState("");
@@ -26,6 +35,9 @@ export default function FundPage() {
   const [navRange, setNavRange] = React.useState("month");
   const [qdiiTab, setQdiiTab] = React.useState(QDII_TABS[0].k);
   const [qdiiBuyOnly, setQdiiBuyOnly] = React.useState(false);
+  const [compareCodes, setCompareCodes] = React.useState<string[]>(["510300.SH", "510500.SH", "159915.SZ"]);
+  const compare = useFundKlineBatch(compareCodes, 180);
+  const toggleCompare = (c: string) => setCompareCodes((prev) => prev.includes(c) ? prev.filter((x) => x !== c) : prev.length >= 10 ? prev : [...prev, c]);
 
   const etfList = useTickerList("fund-etf", 12, etfOffset, { enabled: mode === "etf" });
   const codes = mode === "featured" ? FEATURED_CODES : etfList.data.map((x) => x.thscode);
@@ -193,6 +205,42 @@ export default function FundPage() {
           </LiveGate>
         </Card>
       </div>
+
+      <Card className="p-5">
+        <SectionHeader
+          title="场内 ETF 归一化走势对比"
+          subtitle="historical-batch · 近 180 天起点归一化 100，单次最多 10 只"
+          icon={TrendingUp}
+          extra={
+            <div className="flex flex-wrap justify-end gap-1.5">
+              {ETF_COMPARE.map((e) => {
+                const on = compareCodes.includes(e.code);
+                return (
+                  <button key={e.code} onClick={() => toggleCompare(e.code)} className={cn("rounded-lg border px-2.5 py-1 text-[11px] transition-colors", on ? "border-accent/40 bg-accent/12 text-accent" : "border-line text-mute hover:text-white/85")}>{e.label}</button>
+                );
+              })}
+            </div>
+          }
+        />
+        {compareCodes.length === 0 ? (
+          <div className="py-10 text-center text-[12px] text-faint">请选择至少一只场内 ETF</div>
+        ) : (
+          <LiveGate state={compare} emptyCheck={(d) => !Object.keys(d).length} emptyTitle="所选 ETF 暂无历史行情" height={200}>
+            {(seriesMap) => (
+              <LineChart
+                series={compareCodes.filter((c) => seriesMap[c]?.length).map((c, i) => ({
+                  name: ETF_COMPARE.find((e) => e.code === c)?.label ?? c,
+                  color: COMPARE_COLORS[i % COMPARE_COLORS.length],
+                  data: seriesMap[c],
+                  fill: i === 0,
+                }))}
+                height={280}
+                yFmt={(v) => v.toFixed(1)}
+              />
+            )}
+          </LiveGate>
+        )}
+      </Card>
 
       <Card className="p-5">
         <SectionHeader

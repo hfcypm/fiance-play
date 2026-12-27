@@ -3,7 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft, ChevronRight, CandlestickChart, Activity, Layers, Flag, CalendarDays, Clock, Users } from "lucide-react";
+import { ArrowLeft, ChevronRight, CandlestickChart, Activity, Layers, Flag, CalendarDays, Clock, Users, Building2 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { fmtPct, fmtPrice, fmtNum, fmtDateTime } from "@/lib/format";
 import { Card, SectionHeader, SourceBadge, Badge, KV, LiveGate } from "@/components/ui";
@@ -11,7 +11,7 @@ import { CandleChart, LineChart } from "@/components/charts";
 import {
   useFuturesDetail, useFuturesKline, useFuturesIntraday, useFuturesBasis, useFuturesWarehouse,
   useFuturesCalendar, useFuturesSessionTimeline, useFuturesMainBasis, useFuturesContractPositions,
-  useLatestTradingDay,
+  useLatestTradingDay, useFuturesCompanies, useFuturesContractHistorical, isoDate,
 } from "@/lib/queries";
 
 const TABS = [
@@ -20,6 +20,7 @@ const TABS = [
   { key: "basis", label: "基差", icon: Layers },
   { key: "warehouse", label: "仓单", icon: Flag },
   { key: "positions", label: "合约持仓", icon: Users },
+  { key: "company", label: "公司持仓", icon: Building2 },
   { key: "calendar", label: "交易日程", icon: CalendarDays },
 ] as const;
 
@@ -32,6 +33,8 @@ export default function FuturesDetailPage() {
   const latestDay = useLatestTradingDay();
   const [customDate, setPosDate] = React.useState("");
   const posDate = customDate || latestDay;
+  const [companySel, setCompanySel] = React.useState("");
+  const [companyStart, setCompanyStart] = React.useState(() => isoDate(-90));
 
   const detail = useFuturesDetail(code);
   const kline = useFuturesKline(code);
@@ -42,6 +45,11 @@ export default function FuturesDetailPage() {
   const calendar = useFuturesCalendar(tab === "calendar" ? code : "");
   const timeline = useFuturesSessionTimeline(code);
   const pos = useFuturesContractPositions(tab === "positions" ? code : "", detail.data?.variety ?? "", posDate);
+  const companies = useFuturesCompanies({ enabled: tab === "company" });
+  React.useEffect(() => {
+    if (!companySel && companies.data.length) setCompanySel(companies.data[0].name);
+  }, [companies.data, companySel]);
+  const companyHistory = useFuturesContractHistorical(tab === "company" ? code : "", detail.data?.variety ?? "", companySel, companyStart, { enabled: tab === "company" });
 
   const d = detail.data;
   const candles = kline.status === "live" && kline.fresh ? kline.data : [];
@@ -206,6 +214,65 @@ export default function FuturesDetailPage() {
                   <thead><tr className="border-b border-line text-left text-faint"><th className="py-2">排名/会员</th><th className="py-2 text-right">多仓</th><th className="py-2 text-right">空仓</th><th className="py-2 text-right">净持仓</th></tr></thead>
                   <tbody>{rows.map((r, i) => <tr key={i} className="border-b border-line/50"><td className="py-2 text-white/85">{r.member || r.name || `#${r.rank}`}</td><td className="tnum py-2 text-right text-up">{fmtNum(r.buy, 0)}</td><td className="tnum py-2 text-right text-down">{fmtNum(r.sell, 0)}</td><td className={cn("tnum py-2 text-right", r.net >= 0 ? "text-up" : "text-down")}>{fmtNum(r.net, 0)}</td></tr>)}</tbody>
                 </table>
+              </div>
+            )}
+          </LiveGate>
+        </Card>
+      )}
+
+      {tab === "company" && (
+        <Card className="p-5">
+          <SectionHeader
+            title="期货公司合约历史持仓"
+            subtitle={`contract-historical · ${code} · 品种 ${detail.data?.variety || "--"} · 起始日期须在近一年内`}
+            icon={Building2}
+            extra={
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                <select value={companySel} onChange={(e) => setCompanySel(e.target.value)} className="max-w-44 rounded-lg border border-line bg-ink-900 px-2 py-1 text-[12px] text-white">
+                  {!companies.data.length && <option value="">期货公司加载中…</option>}
+                  {companies.data.map((c) => <option key={c.id || c.name} value={c.name}>{c.name}</option>)}
+                </select>
+                <input type="date" value={companyStart} min={isoDate(-365)} max={isoDate(0)} onChange={(e) => setCompanyStart(e.target.value)} className="rounded-lg border border-line bg-ink-900 px-2 py-1 text-[12px] text-white" />
+              </div>
+            }
+          />
+          <LiveGate state={companyHistory} emptyCheck={(d) => !d.positions.length && !d.averages.length} emptyTitle="该区间暂无该公司持仓记录" emptyHint="请确认合约、品种与所选期货公司匹配，且起始日期在近一年内。" height={200}>
+            {(d) => (
+              <div className="space-y-4">
+                <div className="tnum text-[11px] text-faint">区间 {d.startDate || companyStart} ~ {d.endDate || isoDate(0)} · 持仓 {d.positions.length} 条 · 均价 {d.averages.length} 条</div>
+                <div className="max-h-[420px] overflow-auto">
+                  <table className="w-full border-collapse text-[12px]">
+                    <thead><tr className="border-b border-line text-left text-faint"><th className="py-2 pr-3">日期</th><th className="py-2 pr-3 text-right">成交量</th><th className="py-2 pr-3 text-right">多仓</th><th className="py-2 pr-3 text-right">多仓变化</th><th className="py-2 pr-3 text-right">空仓</th><th className="py-2 pr-3 text-right">空仓变化</th><th className="py-2 pr-3 text-right">净仓</th><th className="py-2 text-right">净仓变化</th></tr></thead>
+                    <tbody>
+                      {d.positions.map((r, i) => (
+                        <tr key={`${r.date}-${i}`} className="border-b border-line/50">
+                          <td className="tnum py-2 pr-3 text-mute">{r.date || "--"}</td>
+                          <td className="tnum py-2 pr-3 text-right text-white/85">{fmtNum(r.volume, 0)}</td>
+                          <td className="tnum py-2 pr-3 text-right text-up">{fmtNum(r.longPosition, 0)}</td>
+                          <td className={cn("tnum py-2 pr-3 text-right", r.longPositionChange >= 0 ? "text-up" : "text-down")}>{r.longPositionChange > 0 ? "+" : ""}{fmtNum(r.longPositionChange, 0)}</td>
+                          <td className="tnum py-2 pr-3 text-right text-down">{fmtNum(r.shortPosition, 0)}</td>
+                          <td className={cn("tnum py-2 pr-3 text-right", r.shortPositionChange >= 0 ? "text-up" : "text-down")}>{r.shortPositionChange > 0 ? "+" : ""}{fmtNum(r.shortPositionChange, 0)}</td>
+                          <td className={cn("tnum py-2 pr-3 text-right", r.netPosition >= 0 ? "text-up" : "text-down")}>{r.netPosition > 0 ? "+" : ""}{fmtNum(r.netPosition, 0)}</td>
+                          <td className={cn("tnum py-2 text-right", r.netPositionChange >= 0 ? "text-up" : "text-down")}>{r.netPositionChange > 0 ? "+" : ""}{fmtNum(r.netPositionChange, 0)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                {d.averages.length > 0 && (
+                  <div>
+                    <div className="mb-2 text-[11px] text-faint">公司多空持仓均价（与持仓序列独立，不按位置关联）</div>
+                    <LineChart
+                      series={[
+                        { name: "多头均价", color: "#22d3ee", data: d.averages.filter((a) => a.longAvg != null).map((a) => ({ time: Date.parse(a.date), value: a.longAvg as number })), fill: true },
+                        { name: "空头均价", color: "#f5a623", data: d.averages.filter((a) => a.shortAvg != null).map((a) => ({ time: Date.parse(a.date), value: a.shortAvg as number })) },
+                      ]}
+                      height={220}
+                      yFmt={(v) => fmtPrice(v)}
+                    />
+                  </div>
+                )}
+                {d.positions.length === 0 && d.averages.length > 0 && <div className="text-[11px] text-faint">该区间仅返回均价序列，未返回逐日持仓明细。</div>}
               </div>
             )}
           </LiveGate>

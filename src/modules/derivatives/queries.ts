@@ -4,7 +4,8 @@ import { isoDate, recentWeekday } from "@/domain/calendar";
 import { useLive } from "@/hooks/useLive";
 import type { Opts } from "@/hooks/useLive";
 import type { ContractInfo } from "@/lib/types";
-import { normalizeBasis, normalizeBasisLatest, normalizeContracts, normalizePositions, normalizeSessionTimeline, normalizeVarieties, normalizeWarehouse } from "./mapper";
+import type { CompanyPositionRow, ContractHistoryData, F10Indicator } from "./types";
+import { normalizeBasis, normalizeBasisLatest, normalizeCompanyPositions, normalizeContractHistory, normalizeContracts, normalizeF10Indicators, normalizePositions, normalizeSessionTimeline, normalizeVarieties, normalizeWarehouse } from "./mapper";
 import { normalizeCalendar } from "@/modules/meta/mapper";
 import { normalizeIntraday, normalizeKline } from "@/modules/market/mapper";
 
@@ -77,7 +78,18 @@ export function useFuturesCompanies(opts?: Opts) {
 
 export function useFuturesCompanyVarietyPositions(varieties: string, date: string, opts?: Opts) {
   // company-variety-daily 必填参数为 varieties（1-5 个大写品种逗号分隔）与 date
-  return useLive(varieties && date ? "/api/futures/positions/company-variety-daily" : null, { varieties, date }, [], normalizePositions, opts);
+  return useLive<CompanyPositionRow[]>(varieties && date ? "/api/futures/positions/company-variety-daily" : null, { varieties, date }, [], normalizeCompanyPositions, opts);
+}
+
+export function useFuturesContractHistorical(thscode: string, variety: string, company: string, startDate: string, opts?: Opts) {
+  const enabled = Boolean(thscode && variety && company && startDate);
+  return useLive<ContractHistoryData>(
+    enabled ? "/api/futures/positions/contract-historical" : null,
+    { thscode, variety, company, start_date: startDate },
+    { startDate: "", endDate: "", positions: [], averages: [] },
+    normalizeContractHistory,
+    opts,
+  );
 }
 
 export function useFuturesBasis(code: string, opts?: Opts) {
@@ -104,8 +116,15 @@ export function useFuturesSessionTimeline(code: string, opts?: Opts) {
   return useLive(code ? "/api/futures/calendar/session-timeline" : null, { thscode: code }, { thscode: "", name: "", sessions: [] }, normalizeSessionTimeline, opts);
 }
 
-export function useFuturesF10(variety: string, opts?: Opts) {
-  return useLive(variety ? "/api/futures/fundamentals/indicators-historical" : null, { variety, limit: 20 }, [] as any[], (r) => r?.data?.item ?? [], opts);
+export function useFuturesF10(indicatorIds: string, startDate: string, endDate: string, opts?: Opts) {
+  const enabled = Boolean(indicatorIds && startDate && endDate);
+  return useLive<F10Indicator[]>(
+    enabled ? "/api/futures/fundamentals/indicators-historical" : null,
+    { indicator_ids: indicatorIds, start_date: startDate, end_date: endDate },
+    [],
+    normalizeF10Indicators,
+    opts,
+  );
 }
 
 export function useFuturesVarietyPlates(opts?: Opts) {

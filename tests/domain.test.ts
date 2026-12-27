@@ -1,7 +1,7 @@
 import { afterEach, describe, it, expect, vi } from 'vitest';
 import { mapQuote, normalizeSnapshot, marketBreadth } from '@/domain/quotes';
 import { isoDate, latestReportPeriod, marketPhase, tradingDay, weekday } from '@/domain/calendar';
-import { normalizeNewsFlash, normalizeKline, normalizeCalendar, normalizeTopics } from '@/lib/normalize';
+import { normalizeNewsFlash, normalizeKline, normalizeCalendar, normalizeTopics, normalizeReportDates, normalizeNavVolatility, normalizeFundKlineGroups, normalizeStatementGroups, normalizeCapitalFlowSnapshot, normalizeCompanyPositions, normalizeContractHistory, normalizeF10Indicators, latestFlashCursor, mergeFlashItems } from '@/lib/normalize';
 import { fmtPct, fmtPrice } from '@/lib/format';
 import { classifyError } from '@/core/http/errors';
 import { allowAutoRefresh, resolveRange } from '@/core/query/policy';
@@ -91,4 +91,65 @@ it('交易所状态按周末、节假日与北京时间时段判断', () => {
   expect(marketPhase(at('2026-12-28T12:00:00+08:00'), true).label).toBe('午间休市');
   expect(marketPhase(at('2026-12-28T15:30:00+08:00'), true).label).toBe('已收盘');
   expect(marketPhase(at('2026-12-28T09:20:00+08:00'), true).label).toBe('集合竞价');
+});
+
+describe('新增接口映射', () => {
+  it('报告期按结束日倒序并忽略缺失日期', () => {
+    const dates = normalizeReportDates({ data: { item: [
+      { start_date_ms: 1, end_date_ms: 1640966400000 },
+      { start_date_ms: 2, end_date_ms: 0 },
+      { start_date_ms: 3, end_date_ms: 1735660800000 },
+    ] } });
+    expect(dates.map((d) => d.endDate)).toEqual(['2025-01-01', '2022-01-01']);
+    expect(dates[0].label).toBe('2025-01-01 报告期');
+  });
+  it('净值波动只保留有 rsi 的基金且不做换算', () => {
+    expect(normalizeNavVolatility({ data: { item: [{ thscode: '510300.SH', rsi: 0.2005 }, { thscode: '158001.SZ' }, { thscode: '000001.OF', rsi: null }] } }))
+      .toEqual([{ thscode: '510300.SH', rsi: 0.2005 }]);
+  });
+  it('批量基金 K 线按代码分组并丢弃空组', () => {
+    const groups = normalizeFundKlineGroups({ data: { item: [
+      { thscode: '510300.SH', item: [{ date_ms: 1735747200000, open_price: 1, high_price: 2, low_price: 0.5, close_price: 1.5 }] },
+      { thscode: '159915.SZ', item: [] },
+    ] } });
+    expect(groups).toHaveLength(1);
+    expect(groups[0].thscode).toBe('510300.SH');
+    expect(groups[0].candles[0].close).toBe(1.5);
+  });
+  it('批量财报按标的分组，空组保留但无报表行', () => {
+    const groups = normalizeStatementGroups({ data: { item: [
+      { thscode: '600519.SH', item: [{ fiscal_year: 2024, fiscal_period: 'FY', operating_income: 100 }] },
+      { thscode: '000858.SZ', item: [] },
+    ] } });
+    expect(groups.map((g) => [g.thscode, g.rows.length])).toEqual([['600519.SH', 1], ['000858.SZ', 0]]);
+    expect(groups[0].rows[0].items[0]).toEqual({ name: '营业收入', value: 100 });
+  });
+  it('资金流快照保留缺失档位为 null，无档位字段视为无数据', () => {
+    const snap = normalizeCapitalFlowSnapshot({ data: { timestamp: 1756742400000, super_large: { inflow_amount: 10, outflow_amount: 4, net_amount: 6 }, large: {} } });
+    expect(snap).toMatchObject({ time: 1756742400000, superLarge: { inflow: 10, outflow: 4, net: 6 }, large: { inflow: null, outflow: null, net: null } });
+    expect(normalizeCapitalFlowSnapshot({ data: { item: [] } })).toBeNull();
+  });
+  it('期货公司持仓与合约历史持仓分别解析持仓和均价序列', () => {
+    const rows = normalizeCompanyPositions({ data: { item: [{ date: '2026-12-25', variety_code: 'CU', company_name: 'A期货', volume: 100, long_position: 50, short_position: 30, net_position: 20, day_profit: -1.5, max_funds: 1000 }] } });
+    expect(rows[0]).toMatchObject({ varietyCode: 'CU', companyName: 'A期货', longPosition: 50, netPosition: 20, dayProfit: -1.5, yearProfit: null });
+    const hist = normalizeContractHistory({ data: { start_date: '2026-11-01', end_date: '2026-12-27', position_item: [{ date: '2026-12-25', company_name: 'A期货', long_position: 10, short_position: 5 }], average_item: [{ date: '2026-12-25', company_long_avg: 100.5, company_short_avg: null }] } });
+    expect(hist.positions[0].longPosition).toBe(10);
+    expect(hist.averages).toEqual([{ date: '2026-12-25', longAvg: 100.5, shortAvg: null }]);
+  });
+  it('期货 F10 按指标聚合观察值', () => {
+    expect(normalizeF10Indicators({ data: { item: [{ indicator_id: '2825232', observations: [{ date: '2026-08-28', value: 50 }, { date: '2026-08-29', value: null }] }] } }))
+      .toEqual([{ indicatorId: '2825232', observations: [{ date: '2026-08-28', value: 50 }, { date: '2026-08-29', value: null }] }]);
+  });
+  it('快讯增量游标必须取同一条且时间可被 1000 整除，合并按 seq 去重', () => {
+    const base = { title: 't', summary: '', source: '', time: 1000, tag: '快讯', isFlash: true };
+    const items = [
+      { ...base, id: 'a', seq: '100', createTimeMs: 1798336925500 },
+      { ...base, id: 'b', seq: '101', createTimeMs: 1798336925000 },
+      { ...base, id: 'c', seq: '99', createTimeMs: 1798336925000 },
+    ];
+    expect(latestFlashCursor(items)).toEqual({ seq: '101', createTimeMs: 1798336925000 });
+    expect(latestFlashCursor([items[0]])).toBeNull();
+    const merged = mergeFlashItems([{ ...base, id: 'x', seq: '1', time: 2000 }], [{ ...base, id: 'y', seq: '1', time: 2000 }, { ...base, id: 'z', seq: '2', time: 3000 }]);
+    expect(merged.map((n) => n.seq)).toEqual(['2', '1']);
+  });
 });

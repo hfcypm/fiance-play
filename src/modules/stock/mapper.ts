@@ -1,5 +1,6 @@
 import type { Valuation, FinIndicator, StatementRow, AdjustRow, StockSectorMembership } from "@/lib/types";
-import { pick, rows, data, nullableNum, fmtDateSafe } from "@/core/http/fields";
+import type { StatementGroup, CapitalFlowSnapshot, CapitalFlowLevel } from "./types";
+import { pick, rows, data, nullableNum, fmtDateSafe, toMs } from "@/core/http/fields";
 import { num } from "@/lib/format";
 
 export function normalizeValuations(raw: any): Valuation[] {
@@ -136,4 +137,35 @@ export function normalizeAdjust(raw: any): AdjustRow[] {
       };
     })
     .sort((a, b) => b.date.localeCompare(a.date));
+}
+
+/** 批量财务报表：按标的组返回，空组保留但 rows 为空数组 */
+export function normalizeStatementGroups(raw: any): StatementGroup[] {
+  return rows(data(raw)).map((g: any) => ({
+    thscode: String(g?.thscode ?? ""),
+    rows: normalizeStatements({ data: { item: g?.item ?? [] } }),
+  })).filter((g) => g.thscode);
+}
+
+function flowLevel(o: any): CapitalFlowLevel {
+  return {
+    inflow: nullableNum(o?.inflow_amount),
+    outflow: nullableNum(o?.outflow_amount),
+    net: nullableNum(o?.net_amount),
+  };
+}
+
+/** 单只 A 股资金流向实时快照；上游没有返回任何档位字段时视为无数据 */
+export function normalizeCapitalFlowSnapshot(raw: any): CapitalFlowSnapshot | null {
+  const d = data(raw);
+  if (!d || typeof d !== "object") return null;
+  if (!["super_large", "large", "medium", "small"].some((k) => d[k] && typeof d[k] === "object")) return null;
+  const time = toMs(d.timestamp);
+  return {
+    time: time || null,
+    superLarge: flowLevel(d.super_large),
+    large: flowLevel(d.large),
+    medium: flowLevel(d.medium),
+    small: flowLevel(d.small),
+  };
 }

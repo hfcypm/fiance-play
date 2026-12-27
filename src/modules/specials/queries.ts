@@ -90,8 +90,9 @@ export function useAuctionOpportunities(date?: string, opts?: Opts) {
   );
 }
 
-export function useChipShape(opts?: Opts) {
-  return useLive("/api/a-share/special-data/chip-shape-stocks", { shape: "double_peak", page: 1, size: 20 }, [], normalizeAbnormal, opts);
+export function useChipShape(shape = "double_peak", date?: string, opts?: Opts) {
+  // chip-shape-dates 为 AI 客户端专用权限，日期默认由上游决定，不传 date
+  return useLive("/api/a-share/special-data/chip-shape-stocks", { shape, ...(date ? { date } : {}), page: 1, size: 20 }, [], normalizeAbnormal, opts);
 }
 
 export function useTurnoverPrediction(opts?: Opts) {

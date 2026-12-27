@@ -2,13 +2,14 @@
 
 import React from "react";
 import Link from "next/link";
-import { CandlestickChart, Search, ArrowRight, TrendingUp, Layers, Globe, Users } from "lucide-react";
+import { CandlestickChart, Search, ArrowRight, TrendingUp, Layers, Globe, Users, Building2 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { fmtPct, fmtNum, fmtPrice, fmtMoney } from "@/lib/format";
 import { Card, PageHeader, SectionHeader, SourceBadge, Tabs, LiveGate, Badge } from "@/components/ui";
 import {
   useFuturesVarietiesWithQuote, useFuturesContracts, useFuturesPositions,
-  useFuturesF10, useFuturesVarietyPlates, useLatestTradingDay, type FuturesListMode,
+  useFuturesF10, useFuturesVarietyPlates, useLatestTradingDay,
+  useFuturesCompanies, useFuturesCompanyVarietyPositions, isoDate, type FuturesListMode,
 } from "@/lib/queries";
 
 export default function FuturesPage() {
@@ -23,8 +24,19 @@ export default function FuturesPage() {
   const varieties = useFuturesVarietiesWithQuote(latestDay);
   const contracts = useFuturesContracts(mode);
   const positions = useFuturesPositions(posDate || undefined);
-  const f10 = useFuturesF10("CU");
+  const f10 = useFuturesF10("2825232,2825233", isoDate(-180), isoDate(0));
   const plates = useFuturesVarietyPlates();
+  const companies = useFuturesCompanies();
+  const [varietyInput, setVarietyInput] = React.useState("CU");
+  const [companyVarieties, setCompanyVarieties] = React.useState("CU");
+  const [companyDate, setCompanyDate] = React.useState("");
+  const [companyFilter, setCompanyFilter] = React.useState("all");
+  const companyTradeDate = companyDate || latestDay;
+  const companyPositions = useFuturesCompanyVarietyPositions(companyVarieties, companyTradeDate);
+  const applyVariety = () => {
+    const next = Array.from(new Set(varietyInput.toUpperCase().split(/[,\s]+/).map((x) => x.trim()).filter(Boolean))).slice(0, 5).join(",");
+    if (next) setCompanyVarieties(next);
+  };
 
   const exchanges = React.useMemo(() => Array.from(new Set(contracts.data.map((c) => c.exchange).filter(Boolean))), [contracts.data]);
 
@@ -164,13 +176,81 @@ export default function FuturesPage() {
             </LiveGate>
           </Card>
           <Card className="p-5">
-            <SectionHeader title="期货 F10 基本面指标" subtitle="fundamentals/indicators-historical" icon={Globe} />
-            <LiveGate state={f10} height={130}>
-              {() => <div />}
+            <SectionHeader title="期货 F10 基本面指标" subtitle="fundamentals/indicators-historical · AI 客户端专用权限" icon={Globe} />
+            <LiveGate state={f10} emptyCheck={(d) => !d.length} emptyTitle="该区间暂无指标观察值" height={130}>
+              {(items) => (
+                <div className="space-y-2">
+                  {items.map((it) => {
+                    const last = it.observations[it.observations.length - 1];
+                    return (
+                      <div key={it.indicatorId} className="rounded-lg border border-line bg-white/[0.02] px-3 py-2 text-[11.5px]">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-faint">指标 {it.indicatorId}</span>
+                          <span className="tnum text-white/90">{last?.value != null ? last.value : "--"}</span>
+                        </div>
+                        <div className="mt-0.5 text-[10.5px] text-faint">最新观察日 {last?.date || "--"} · 共 {it.observations.length} 条</div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </LiveGate>
           </Card>
         </div>
       </div>
+
+      <Card className="p-5">
+        <SectionHeader
+          title="期货公司品种持仓"
+          subtitle={`company-variety-daily · ${companyTradeDate} · 共 ${companies.data.length} 家期货公司 · 品种 ${companyVarieties || "--"}`}
+          icon={Building2}
+          extra={
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <input
+                value={varietyInput}
+                onChange={(e) => setVarietyInput(e.target.value)}
+                onKeyDown={(e) => { if (e.key === "Enter") applyVariety(); }}
+                placeholder="品种代码，1-5 个如 CU,AU"
+                className="w-40 rounded-lg border border-line bg-ink-900 px-2.5 py-1 text-[12px] text-white placeholder:text-faint"
+              />
+              <button onClick={applyVariety} className="rounded-lg border border-accent/30 bg-accent/10 px-3 py-1 text-[12px] text-accent">查询</button>
+              <input type="date" value={companyTradeDate} onChange={(e) => setCompanyDate(e.target.value)} className="rounded-lg border border-line bg-ink-900 px-2 py-1 text-[12px] text-white" />
+              <select value={companyFilter} onChange={(e) => setCompanyFilter(e.target.value)} className="max-w-40 rounded-lg border border-line bg-ink-900 px-2 py-1 text-[12px] text-white">
+                <option value="all">全部公司</option>
+                {companies.data.map((c) => <option key={c.id || c.name} value={c.name}>{c.name}</option>)}
+              </select>
+            </div>
+          }
+        />
+        <LiveGate state={companyPositions} emptyCheck={(d) => !d.length} emptyTitle="所选日期与品种暂无公司持仓数据" emptyHint="仅支持 1–5 个逗号分隔的大写品种代码，非交易日可能无发布。" height={180}>
+          {(rows) => {
+            const filtered = companyFilter === "all" ? rows : rows.filter((r) => r.companyName === companyFilter);
+            if (!filtered.length) return <div className="py-8 text-center text-[12px] text-faint">该期货公司在当前品种下无持仓记录</div>;
+            return (
+              <div className="max-h-[420px] overflow-auto">
+                <table className="w-full border-collapse text-[12px]">
+                  <thead><tr className="border-b border-line text-left text-faint"><th className="py-2 pr-3">期货公司</th><th className="py-2 pr-3">品种</th><th className="py-2 pr-3 text-right">成交量</th><th className="py-2 pr-3 text-right">多仓</th><th className="py-2 pr-3 text-right">空仓</th><th className="py-2 pr-3 text-right">净仓</th><th className="py-2 pr-3 text-right">日收益</th><th className="py-2 pr-3 text-right">年收益</th><th className="py-2 text-right">最大资金</th></tr></thead>
+                  <tbody>
+                    {filtered.slice(0, 80).map((r, i) => (
+                      <tr key={`${r.companyName}-${r.varietyCode}-${i}`} className="border-b border-line/50">
+                        <td className="py-2 pr-3 text-white/85">{r.companyName || "--"}<div className="text-[10px] text-faint">{r.date}</div></td>
+                        <td className="py-2 pr-3"><Badge tone="neutral">{r.varietyCode || "--"}</Badge></td>
+                        <td className="tnum py-2 pr-3 text-right text-mute">{fmtNum(r.volume, 0)}</td>
+                        <td className="tnum py-2 pr-3 text-right text-up">{fmtNum(r.longPosition, 0)}</td>
+                        <td className="tnum py-2 pr-3 text-right text-down">{fmtNum(r.shortPosition, 0)}</td>
+                        <td className={cn("tnum py-2 pr-3 text-right", r.netPosition >= 0 ? "text-up" : "text-down")}>{r.netPosition > 0 ? "+" : ""}{fmtNum(r.netPosition, 0)}</td>
+                        <td className={cn("tnum py-2 pr-3 text-right", (r.dayProfit ?? 0) >= 0 ? "text-up" : "text-down")}>{r.dayProfit != null ? fmtMoney(r.dayProfit) : "--"}</td>
+                        <td className={cn("tnum py-2 pr-3 text-right", (r.yearProfit ?? 0) >= 0 ? "text-up" : "text-down")}>{r.yearProfit != null ? fmtMoney(r.yearProfit) : "--"}</td>
+                        <td className="tnum py-2 text-right text-mute">{r.maxFunds != null ? fmtMoney(r.maxFunds) : "--"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            );
+          }}
+        </LiveGate>
+      </Card>
     </div>
   );
 }

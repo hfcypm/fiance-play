@@ -9,7 +9,7 @@ import { fmtMoney, fmtPct, fmtPrice, fmtVolume, fmtDateTime } from "@/lib/format
 import { Card, SectionHeader, ChangeText, Badge, SourceBadge, KV, LiveGate } from "@/components/ui";
 import { CandleChart, LineChart } from "@/components/charts";
 import { QuoteTable } from "@/components/tables";
-import { useStockDetail, useCapitalFlowHistorical, useStockNameLookup, useStockSectorMembership, useIndexConstituentQuotes, useNoticeDetail } from "@/lib/queries";
+import { useStockDetail, useCapitalFlowHistorical, useCapitalFlowSnapshot, useStockNameLookup, useStockSectorMembership, useIndexConstituentQuotes, useNoticeDetail } from "@/lib/queries";
 import { useLive } from "@/hooks/useLive";
 import { useWatchlist } from "@/hooks/useWatchlist";
 import { FinancialPanel } from "@/modules/stock/components/FinancialPanel";
@@ -52,6 +52,7 @@ export default function StockPage() {
   const displayName = nameLookup.data || (q?.name || "") || code;
 
   const flowHist = useCapitalFlowHistorical(code, { enabled: tab === "fund" });
+  const flowSnap = useCapitalFlowSnapshot(tab === "fund" ? code : "", { enabled: tab === "fund" });
   const noticeDetail = useNoticeDetail(selectedSeq);
   const sectors = useStockSectorMembership(code);
 
@@ -252,6 +253,27 @@ export default function StockPage() {
                   height={240}
                   yFmt={(v) => (Math.abs(v) >= 1e8 ? `${(v / 1e8).toFixed(1)}亿` : `${(v / 1e4).toFixed(0)}万`)}
                 />
+              )}
+            </LiveGate>
+          </Card>
+          <Card className="p-5 xl:col-span-2">
+            <SectionHeader title="实时资金快照（超大 / 大 / 中 / 小单）" subtitle="capital-flow/snapshot · 单只 A 股 · AI 客户端专用权限" icon={Wallet} />
+            <LiveGate state={flowSnap} emptyCheck={(d) => !d} height={140}>
+              {(snap) => snap && (
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  {[
+                    { label: "超大单", v: snap.superLarge },
+                    { label: "大单", v: snap.large },
+                    { label: "中单", v: snap.medium },
+                    { label: "小单", v: snap.small },
+                  ].map((x) => (
+                    <div key={x.label} className="rounded-xl border border-line bg-white/[0.02] p-3.5">
+                      <div className="text-[10.5px] text-faint">{x.label}净额</div>
+                      <div className={cn("tnum mt-1 text-[17px] font-semibold", (x.v.net ?? 0) >= 0 ? "text-up" : "text-down")}>{x.v.net != null ? fmtMoney(x.v.net) : "--"}</div>
+                      <div className="mt-1.5 flex justify-between text-[10.5px] text-faint"><span>流入 {x.v.inflow != null ? fmtMoney(x.v.inflow) : "--"}</span><span>流出 {x.v.outflow != null ? fmtMoney(x.v.outflow) : "--"}</span></div>
+                    </div>
+                  ))}
+                </div>
               )}
             </LiveGate>
           </Card>

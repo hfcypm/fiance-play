@@ -10,6 +10,8 @@ afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.restoreAllMocks(
 it('原目录示例均可进入受控代理，不接受未登记路径或重复参数', () => {
   const rejected = ENDPOINTS.filter(e => !permitted(e.path, new URLSearchParams(e.exampleQuery)));
   expect(rejected.map(e => e.path)).toEqual([]);
+  expect(ENDPOINTS).toHaveLength(130);
+  expect(permitted('/api/dump/market-dumps/daily-k/download-url', new URLSearchParams())).toBe(true);
   expect(permitted('/not-registered', new URLSearchParams())).toBe(false);
   expect(permitted(ENDPOINTS[0].path, new URLSearchParams('limit=1&limit=2'))).toBe(false);
 });

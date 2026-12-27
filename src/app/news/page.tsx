@@ -53,8 +53,8 @@ export default function NewsPage() {
   const [begin, setBegin] = React.useState(() => isoDate(-7));
   const [end, setEnd] = React.useState(() => isoDate(0));
   const [channel, setChannel] = React.useState<number>(21103);
-  const flash = useNewsFlash(channel, { refreshMs: tab === "flash" ? 15000 : 0, enabled: tab === "flash" });
-  const { groups, feed, todayKey, yesterdayKey, hasMore, loadingMore, loadMoreFlash, moreError, cancelPage } = useFlashFeed(channel, flash.data);
+  const flash = useNewsFlash(channel, { enabled: tab === "flash" });
+  const { groups, feed, todayKey, yesterdayKey, hasMore, loadingMore, loadMoreFlash, moreError, refreshError, cancelPage } = useFlashFeed(channel, flash.data, tab === "flash");
   const topics = useTopics({ enabled: tab === "flash" || tab === "topics" });
   const events = useEvents({ enabled: tab === "flash" || tab === "events" });
   const anomalies = useAnomalyAnalysis(begin, end, { enabled: tab === "anomaly" });
@@ -137,6 +137,9 @@ export default function NewsPage() {
               icon={Zap}
               extra={flash.fresh ? <span className="tnum text-[11px] text-faint">已加载 {feed.length} 条</span> : undefined}
             />
+            {refreshError && (
+              <div className="mb-3 rounded-lg bg-gold/10 px-2.5 py-1.5 text-[11px] text-gold">增量刷新失败：{refreshError}</div>
+            )}
             <div className="mb-3 flex flex-wrap gap-1.5">
               {FLASH_CHANNELS.map((c) => (
                 <button

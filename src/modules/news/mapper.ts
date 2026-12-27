@@ -123,3 +123,33 @@ export function normalizeArticle(raw: any): Article {
 }
 
 /* ---------------- 港股 / 日历 ---------------- */
+
+/** 十进制序号字符串比较（避免超出安全整数精度） */
+function compareSeq(a: string, b: string) {
+  if (a.length !== b.length) return a.length - b.length;
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+/**
+ * 增量刷新游标：seq 与 create_time_ms 必须取自同一条最新已知记录，
+ * 且 create_time_ms 必须能被 1000 整除（上游约束），否则不发起刷新。
+ */
+export function latestFlashCursor(items: NewsItem[]): { seq: string; createTimeMs: number } | null {
+  let best: { seq: string; createTimeMs: number } | null = null;
+  for (const item of items) {
+    const seq = item.seq ?? "";
+    const ct = item.createTimeMs;
+    if (!seq || !/^\d+$/.test(seq) || !ct || ct <= 0 || ct % 1000 !== 0) continue;
+    if (!best || ct > best.createTimeMs || (ct === best.createTimeMs && compareSeq(seq, best.seq) > 0)) {
+      best = { seq, createTimeMs: ct };
+    }
+  }
+  return best;
+}
+
+/** 合并快讯并去重（按 seq，缺省用 id），按时间倒序 */
+export function mergeFlashItems(...groups: NewsItem[][]): NewsItem[] {
+  const map = new Map<string, NewsItem>();
+  for (const group of groups) for (const n of group) map.set(n.seq || n.id, n);
+  return Array.from(map.values()).sort((a, b) => (b.time ?? 0) - (a.time ?? 0));
+}

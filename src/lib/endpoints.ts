@@ -1,5 +1,5 @@
 // 金融数据服务 · 全量 REST 接口目录
-// 由官方文档同步生成，共 127 个端点（含个股反查所属板块）。
+// 由官方文档同步生成，共 130 个端点（含个股反查所属板块与全市场数据导出）。
 
 export interface EndpointInfo {
   domain: string;
@@ -52,6 +52,9 @@ export const ENDPOINTS: EndpointInfo[] = [
   { domain: "a-share", path: "/api/a-share/special-data/limit-up-statistics", title: "涨停强度与晋级统计", page: "limit-up-statistics", exampleQuery: "date=2026-12-25" },
   { domain: "a-share", path: "/api/a-share/special-data/skyrocket-list", title: "飙升榜", page: "hot-list-data", exampleQuery: "period=hour" },
   { domain: "a-share", path: "/api/a-share/special-data/turnover-prediction-snapshot", title: "市场成交额预测", page: "turnover-prediction", restricted: true },
+  { domain: "a-share", path: "/api/dump/market-dumps/adjustment-factors/download-url", title: "全市场复权因子下载链接", page: "market-dumps" },
+  { domain: "a-share", path: "/api/dump/market-dumps/daily-k-10d/download-url", title: "最近 10 交易日日 K 下载链接", page: "market-dumps" },
+  { domain: "a-share", path: "/api/dump/market-dumps/daily-k/download-url", title: "全市场 10 年日 K 下载链接", page: "market-dumps" },
   { domain: "a-share", path: "/api/a-share/valuations/snapshot", title: "估值数据", page: "valuations", exampleQuery: "thscodes=600519.SH,000001.SZ" },
   { domain: "fund", path: "/api/fund/backtest/indicators", title: "基金回测可用指标", page: "fund-backtest" },
   { domain: "fund", path: "/api/fund/backtest/result", title: "基金在线回测", page: "fund-backtest", exampleQuery: "thscode=000001.OF&buy_conditions=%7B%22indicator_code%22%3A%22rsi_pct%22%2C%22operator%22%3A%22%3E%22%2C%22value%22%3A0.5%7D&sell_conditions=%7B%22indicator_code%22%3A%22rsi_pct%22%2C%22operator%22%3A%22%3C%22%2C%22value%22%3A0.3%7D&buy_frequency_type=WEEKLY&max_buy_times=5&per_buy_amount=100" },
@@ -144,7 +147,7 @@ export const ENDPOINTS: EndpointInfo[] = [
 export interface DomainMeta { key: string; label: string; description: string; count: number; icon: string; }
 
 export const DOMAINS: DomainMeta[] = [
-  { key: "a-share", label: "A 股", description: "行情快照、历史 K 线、财务报表、估值、竞价、资金流与特色数据", count: 41, icon: "LineChart" },
+  { key: "a-share", label: "A 股", description: "行情快照、历史 K 线、财务报表、估值、竞价、资金流、特色数据与全市场数据导出", count: 44, icon: "LineChart" },
   { key: "fund", label: "公募基金", description: "净值业绩、持仓配置、经理持有人、回测、QDII 额度与募集", count: 36, icon: "PieChart" },
   { key: "futures", label: "期货", description: "品种合约、分时日 K、持仓、基差、仓单与交易日程", count: 19, icon: "CandlestickChart" },
   { key: "hk-share", label: "港股新股", description: "递表、认购与上市日历、发行详情", count: 3, icon: "Rocket" },
