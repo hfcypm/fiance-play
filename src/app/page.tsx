@@ -163,6 +163,7 @@ function WidthPanel() {
               <Donut
                 centerValue={total ? `${ratio.toFixed(0)}%` : "--"}
                 centerLabel="上涨占比"
+                valueFmt={(v) => `${v.toLocaleString("zh-CN")} 只`}
                 items={[
                   { name: "上涨", value: up, color: "#f43f5e" },
                   { name: "下跌", value: down, color: "#10b981" },

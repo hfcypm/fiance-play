@@ -361,12 +361,15 @@ export function Donut({
   thickness = 20,
   centerLabel,
   centerValue,
+  valueFmt,
 }: {
   items: { name: string; value: number; color?: string }[];
   size?: number;
   thickness?: number;
   centerLabel?: string;
   centerValue?: string;
+  /** 图例数值格式化；默认按百分比展示（调用方传入 0~100 的占比值时） */
+  valueFmt?: (value: number, pct: number) => string;
 }) {
   const total = items.reduce((a, b) => a + Math.abs(b.value), 0) || 1;
   const r = (size - thickness) / 2;
@@ -375,7 +378,7 @@ export function Donut({
   for (const item of items) offsets.push(offsets[offsets.length - 1] + Math.abs(item.value) / total);
   const palette = ["#22d3ee", "#818cf8", "#f5a623", "#f43f5e", "#10b981", "#a78bfa", "#38bdf8", "#fb7185"];
   return (
-    <div className="flex items-center gap-4">
+    <div className="flex flex-wrap items-center justify-center gap-4">
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="shrink-0 -rotate-90">
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--chart-donut-track)" strokeWidth={thickness} />
         {items.map((it, i) => {
@@ -414,7 +417,7 @@ export function Donut({
               <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: it.color ?? palette[i % palette.length] }} />
               <span className="truncate">{it.name}</span>
             </span>
-            <span className="tnum shrink-0 text-white/85">{it.value.toFixed(1)}%</span>
+            <span className="tnum shrink-0 text-white/85">{valueFmt ? valueFmt(it.value, (Math.abs(it.value) / total) * 100) : `${it.value.toFixed(1)}%`}</span>
           </div>
         ))}
       </div>

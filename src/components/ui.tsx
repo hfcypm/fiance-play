@@ -35,19 +35,19 @@ export function SectionHeader({
   className?: string;
 }) {
   return (
-    <div className={cn("mb-4 flex items-end justify-between gap-3", className)}>
-      <div className="flex items-start gap-2.5">
+    <div className={cn("mb-4 flex flex-wrap items-end justify-between gap-x-3 gap-y-2", className)}>
+      <div className="flex min-w-0 items-start gap-2.5">
         {Icon && (
           <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-accent/10 text-accent">
             <Icon size={15} strokeWidth={2} />
           </div>
         )}
-        <div>
+        <div className="min-w-0">
           <h2 className="text-[15px] font-semibold tracking-tight text-white/90">{title}</h2>
-          {subtitle && <p className="mt-0.5 text-xs text-mute">{subtitle}</p>}
+          {subtitle && <p className="mt-0.5 text-xs leading-relaxed text-mute">{subtitle}</p>}
         </div>
       </div>
-      {extra && <div className="shrink-0">{extra}</div>}
+      {extra && <div className="ml-auto shrink-0">{extra}</div>}
     </div>
   );
 }
